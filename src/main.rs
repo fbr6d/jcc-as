@@ -1,8 +1,8 @@
 use std::fs;
 
 fn main() {
-    let original =
-        fs::read_to_string("/home/leejaeik/Projects/jcc/jcc-as/tests/asm/all.s").unwrap();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
+    let original = fs::read_to_string(dir.join("all.s")).unwrap();
 
     println!("{}", original);
 }
