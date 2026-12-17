@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:1: Error: unrecognized .section attribute: want a,d,e,o,w,x,E,G,M,R,S,T,l,? or number

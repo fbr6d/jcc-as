@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: @TLSDESC operator cannot be used with `mov'

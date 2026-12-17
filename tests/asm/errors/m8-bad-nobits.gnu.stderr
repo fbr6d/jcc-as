@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:4: Error: attempt to store non-zero value in section `.bss'

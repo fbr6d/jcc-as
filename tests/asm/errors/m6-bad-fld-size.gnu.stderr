@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: ambiguous operand size for `fld'

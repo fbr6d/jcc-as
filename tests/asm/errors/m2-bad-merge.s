@@ -1,0 +1,1 @@
+.section .merge,"aM",@progbits

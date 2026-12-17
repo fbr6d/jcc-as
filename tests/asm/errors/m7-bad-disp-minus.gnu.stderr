@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: 0xffffffff7fffffff out of range of signed 32bit displacement

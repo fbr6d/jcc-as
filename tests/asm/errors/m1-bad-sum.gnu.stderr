@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:5: Error: invalid operands (.text and .text sections) for `+'

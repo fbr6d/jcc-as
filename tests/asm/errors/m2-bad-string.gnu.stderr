@@ -1,0 +1,3 @@
+input.s: Assembler messages:
+input.s: Warning: end of file in string; '"' inserted
+input.s:2: Warning: unterminated string; newline inserted

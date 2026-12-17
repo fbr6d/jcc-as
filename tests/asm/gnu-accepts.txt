@@ -1,0 +1,10 @@
+m1-bad-diff
+m1-bad-string
+m2-bad-common-align
+m2-bad-expression
+m2-bad-merge
+m2-bad-section-type
+m2-bad-size
+m2-bad-string
+m7-bad-plt-memory
+m7-bad-relax-suffix

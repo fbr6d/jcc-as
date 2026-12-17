@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: `QWORD PTR [rax+rsp*8]' is not a valid base/index expression

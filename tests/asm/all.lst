@@ -1,0 +1,1567 @@
+   1              	# jcc-as 전체 시험 파일(all.s)
+   2              	# 1부 실측 입력(facts/m1~m9)에서 GNU as 2.47이 받고 1부 EBNF도 통과하는 문장을 �
+   3              	# 명령 180개 전부 + 지시자 + 메모리 주소·식·재배치 형식. 라벨 정의는 맨 
+   4              	# 나머지 이름 참조는 정의 없는 바깥 이름(재배치)로 남아요.
+   5              	.intel_syntax noprefix
+   6              	
+   7              	#============================================================
+   8              	# 섹션 .text
+   9              	#============================================================
+  10              	.text
+  11              	all_start:
+  12              	# --- .balign
+  13              	  .balign 8,0x90
+  14              	# --- .byte
+  15 0000 90C3     	  .byte 0x90,0xc3
+  16 0002 CC       	  .byte 0xcc
+  17 0003 E9       	  .byte 0xe9
+  18 0004 66       	  .byte 0x66
+  19 0005 4889D8   	  .byte 0x48,0x89,0xd8
+  20 0008 488BC3   	  .byte 0x48,0x8b,0xc3
+  21              	# --- .long
+  22 000b 00000000 	  .long .Ltarget-.-4
+  23 000f 00000000 	  .long .Lx-.
+  24              	# --- .p2align
+  25 0013 900F1F40 	  .p2align 3
+  25      00
+  26              	  .p2align 3,0
+  27              	# --- .quad
+  28 0018 00000000 	  .quad target
+  28      00000000 
+  29 0020 00000000 	  .quad .Lx
+  29      00000000 
+  30 0028 00000000 	  .quad g
+  30      00000000 
+  31              	# --- .zero
+  32 0030 00000000 	  .zero 128
+  32      00000000 
+  32      00000000 
+  32      00000000 
+  32      00000000 
+  33 00b0 00000000 	  .zero 126
+  33      00000000 
+  33      00000000 
+  33      00000000 
+  33      00000000 
+  34 012e 00000000 	  .zero 127
+  34      00000000 
+  34      00000000 
+  34      00000000 
+  34      00000000 
+  35              	# --- adc
+  36 01ad 4D11C8   	  adc r8,r9
+  37 01b0 10C8     	  adc al,cl
+  38 01b2 411200   	  adc al,BYTE PTR [r8]
+  39 01b5 411000   	  adc BYTE PTR [r8],al
+  40 01b8 1407     	  adc al,7
+  41 01ba 6611C8   	  adc ax,cx
+  42 01bd 66411300 	  adc ax,WORD PTR [r8]
+  43 01c1 66411100 	  adc WORD PTR [r8],ax
+  44 01c5 6683D007 	  adc ax,7
+  45 01c9 11C8     	  adc eax,ecx
+  46 01cb 411300   	  adc eax,DWORD PTR [r8]
+  47 01ce 411100   	  adc DWORD PTR [r8],eax
+  48 01d1 83D007   	  adc eax,7
+  49 01d4 4811C8   	  adc rax,rcx
+  50 01d7 491300   	  adc rax,QWORD PTR [r8]
+  51 01da 491100   	  adc QWORD PTR [r8],rax
+  52 01dd 4883D007 	  adc rax,7
+  53              	# --- add
+  54 01e1 4981C07F 	  add r8,-129
+  54      FFFFFF
+  55 01e8 4983C080 	  add r8,-128
+  56 01ec 4983C07F 	  add r8,127
+  57 01f0 4981C080 	  add r8,128
+  57      000000
+  58 01f7 4D01C8   	  add r8,r9
+  59 01fa 00C8     	  add al,cl
+  60 01fc 410200   	  add al,BYTE PTR [r8]
+  61 01ff 410000   	  add BYTE PTR [r8],al
+  62 0202 0407     	  add al,7
+  63 0204 6601C8   	  add ax,cx
+  64 0207 66410300 	  add ax,WORD PTR [r8]
+  65 020b 66410100 	  add WORD PTR [r8],ax
+  66 020f 6683C007 	  add ax,7
+  67 0213 01C8     	  add eax,ecx
+  68 0215 410300   	  add eax,DWORD PTR [r8]
+  69 0218 410100   	  add DWORD PTR [r8],eax
+  70 021b 83C007   	  add eax,7
+  71 021e 4801C8   	  add rax,rcx
+  72 0221 490300   	  add rax,QWORD PTR [r8]
+  73 0224 490100   	  add QWORD PTR [r8],rax
+  74 0227 4883C007 	  add rax,7
+  75 022b 4883C07F 	  add rax,127
+  76 022f 48058000 	  add rax,128
+  76      0000
+  77 0235 4883C301 	  add rbx,1
+  78 0239 48050000 	  add rax,OFFSET FLAT:ext
+  78      0000
+  79 023f 4881C37F 	  add rbx,-129
+  79      FFFFFF
+  80 0246 4883C380 	  add rbx,-128
+  81 024a 4883C37F 	  add rbx,127
+  82 024e 4881C380 	  add rbx,128
+  82      000000
+  83 0255 0401     	  add al,1
+  84 0257 80C301   	  add bl,1
+  85 025a 4883C408 	  add rsp,8
+  86 025e 0302     	  add eax,DWORD PTR [rdx]
+  87 0260 01C2     	  add	edx, eax
+  88 0262 01D0     	  add	eax, edx
+  89              	# --- addsd
+  90 0264 F20F58C1 	  addsd xmm0,xmm1
+  91 0268 F2450F58 	  addsd xmm8,xmm9
+  91      C1
+  92 026d F2450F58 	  addsd xmm8,QWORD PTR [r12]
+  92      0424
+  93 0273 F20F58C0 	  addsd	xmm0, xmm0
+  94              	# --- addss
+  95 0277 F30F58C1 	  addss xmm0,xmm1
+  96 027b F3450F58 	  addss xmm8,xmm9
+  96      C1
+  97 0280 F3450F58 	  addss xmm8,DWORD PTR [r12]
+  97      0424
+  98              	# --- and
+  99 0286 4D21C8   	  and r8,r9
+ 100 0289 48258000 	  and rax,128
+ 100      0000
+ 101 028f 20C8     	  and al,cl
+ 102 0291 412200   	  and al,BYTE PTR [r8]
+ 103 0294 412000   	  and BYTE PTR [r8],al
+ 104 0297 2407     	  and al,7
+ 105 0299 6621C8   	  and ax,cx
+ 106 029c 66412300 	  and ax,WORD PTR [r8]
+ 107 02a0 66412100 	  and WORD PTR [r8],ax
+ 108 02a4 6683E007 	  and ax,7
+ 109 02a8 21C8     	  and eax,ecx
+ 110 02aa 412300   	  and eax,DWORD PTR [r8]
+ 111 02ad 412100   	  and DWORD PTR [r8],eax
+ 112 02b0 83E007   	  and eax,7
+ 113 02b3 4821C8   	  and rax,rcx
+ 114 02b6 492300   	  and rax,QWORD PTR [r8]
+ 115 02b9 492100   	  and QWORD PTR [r8],rax
+ 116 02bc 4883E007 	  and rax,7
+ 117 02c0 83E001   	  and	eax, 1
+ 118              	# --- call
+ 119 02c3 E8000000 	  call fun@PLT
+ 119      00
+ 120 02c8 E8000000 	  call target
+ 120      00
+ 121 02cd E8B00B00 	  call .Lend
+ 121      00
+ 122 02d2 FFD0     	  call rax
+ 123 02d4 41FF1424 	  call QWORD PTR [r12]
+ 124 02d8 E8000000 	  call external
+ 124      00
+ 125 02dd E8000000 	  call external@PLT
+ 125      00
+ 126 02e2 E8000000 	  call .Ltarget
+ 126      00
+ 127 02e7 E8000000 	  call fun
+ 127      00
+ 128 02ec E8000000 	  call g
+ 128      00
+ 129 02f1 E8000000 	  call	"puts"
+ 129      00
+ 130              	# --- cbw
+ 131 02f6 6698     	  cbw
+ 132              	# --- cdq
+ 133 02f8 99       	  cdq
+ 134              	# --- cdqe
+ 135 02f9 4898     	  cdqe
+ 136              	# --- cld
+ 137 02fb FC       	  cld
+ 138              	# --- cmova
+ 139 02fc 4D0F47C1 	  cmova r8,r9
+ 140              	# --- cmovae
+ 141 0300 4D0F43C1 	  cmovae r8,r9
+ 142              	# --- cmovb
+ 143 0304 4D0F42C1 	  cmovb r8,r9
+ 144              	# --- cmovbe
+ 145 0308 4D0F46C1 	  cmovbe r8,r9
+ 146              	# --- cmovc
+ 147 030c 4D0F42C1 	  cmovc r8,r9
+ 148              	# --- cmove
+ 149 0310 660F44C1 	  cmove ax,cx
+ 150 0314 0F44C1   	  cmove eax,ecx
+ 151 0317 480F44C1 	  cmove rax,rcx
+ 152 031b 4D0F4404 	  cmove r8,QWORD PTR [r12]
+ 152      24
+ 153 0320 4D0F44C1 	  cmove r8,r9
+ 154              	# --- cmovg
+ 155 0324 4D0F4FC1 	  cmovg r8,r9
+ 156              	# --- cmovge
+ 157 0328 4D0F4DC1 	  cmovge r8,r9
+ 158              	# --- cmovl
+ 159 032c 4D0F4CC1 	  cmovl r8,r9
+ 160              	# --- cmovle
+ 161 0330 4D0F4EC1 	  cmovle r8,r9
+ 162              	# --- cmovna
+ 163 0334 4D0F46C1 	  cmovna r8,r9
+ 164              	# --- cmovnae
+ 165 0338 4D0F42C1 	  cmovnae r8,r9
+ 166              	# --- cmovnb
+ 167 033c 4D0F43C1 	  cmovnb r8,r9
+ 168              	# --- cmovnbe
+ 169 0340 4D0F47C1 	  cmovnbe r8,r9
+ 170              	# --- cmovnc
+ 171 0344 4D0F43C1 	  cmovnc r8,r9
+ 172              	# --- cmovne
+ 173 0348 4D0F45C1 	  cmovne r8,r9
+ 174 034c 480F4500 	  cmovne rax,QWORD PTR [rax]
+ 175              	# --- cmovng
+ 176 0350 4D0F4EC1 	  cmovng r8,r9
+ 177              	# --- cmovnge
+ 178 0354 4D0F4CC1 	  cmovnge r8,r9
+ 179              	# --- cmovnl
+ 180 0358 4D0F4DC1 	  cmovnl r8,r9
+ 181              	# --- cmovnle
+ 182 035c 4D0F4FC1 	  cmovnle r8,r9
+ 183              	# --- cmovno
+ 184 0360 4D0F41C1 	  cmovno r8,r9
+ 185              	# --- cmovnp
+ 186 0364 4D0F4BC1 	  cmovnp r8,r9
+ 187              	# --- cmovns
+ 188 0368 4D0F49C1 	  cmovns r8,r9
+ 189              	# --- cmovnz
+ 190 036c 4D0F45C1 	  cmovnz r8,r9
+ 191              	# --- cmovo
+ 192 0370 4D0F40C1 	  cmovo r8,r9
+ 193              	# --- cmovp
+ 194 0374 4D0F4AC1 	  cmovp r8,r9
+ 195              	# --- cmovpe
+ 196 0378 4D0F4AC1 	  cmovpe r8,r9
+ 197              	# --- cmovpo
+ 198 037c 4D0F4BC1 	  cmovpo r8,r9
+ 199              	# --- cmovs
+ 200 0380 4D0F48C1 	  cmovs r8,r9
+ 201              	# --- cmovz
+ 202 0384 4D0F44C1 	  cmovz r8,r9
+ 203              	# --- cmp
+ 204 0388 38C8     	  cmp al,cl
+ 205 038a 413800   	  cmp BYTE PTR [r8],al
+ 206 038d 3C07     	  cmp al,7
+ 207 038f 413A00   	  cmp al,BYTE PTR [r8]
+ 208 0392 6639C8   	  cmp ax,cx
+ 209 0395 66413900 	  cmp WORD PTR [r8],ax
+ 210 0399 6683F807 	  cmp ax,7
+ 211 039d 66413B00 	  cmp ax,WORD PTR [r8]
+ 212 03a1 39C8     	  cmp eax,ecx
+ 213 03a3 413900   	  cmp DWORD PTR [r8],eax
+ 214 03a6 83F807   	  cmp eax,7
+ 215 03a9 413B00   	  cmp eax,DWORD PTR [r8]
+ 216 03ac 4839C8   	  cmp rax,rcx
+ 217 03af 493900   	  cmp QWORD PTR [r8],rax
+ 218 03b2 4883F807 	  cmp rax,7
+ 219 03b6 493B00   	  cmp rax,QWORD PTR [r8]
+ 220 03b9 4981F87F 	  cmp r8,-129
+ 220      FFFFFF
+ 221 03c0 4983F880 	  cmp r8,-128
+ 222 03c4 4983F87F 	  cmp r8,127
+ 223 03c8 4981F880 	  cmp r8,128
+ 223      000000
+ 224 03cf 4038F7   	  cmp dil,sil
+ 225 03d2 39C0     	  cmp eax,eax
+ 226 03d4 4883FB01 	  cmp rbx,1
+ 227 03d8 483B45F0 	  cmp	rax, QWORD PTR [rbp-16]
+ 228              	# --- comisd
+ 229 03dc 660F2FC1 	  comisd xmm0,xmm1
+ 230 03e0 66450F2F 	  comisd xmm8,xmm9
+ 230      C1
+ 231 03e5 66450F2F 	  comisd xmm8,QWORD PTR [r12]
+ 231      0424
+ 232 03eb 660F2F05 	  comisd	xmm0, QWORD PTR .LC0[rip]
+ 232      00000000 
+ 233              	# --- comiss
+ 234 03f3 0F2FC1   	  comiss xmm0,xmm1
+ 235 03f6 450F2FC1 	  comiss xmm8,xmm9
+ 236 03fa 450F2F04 	  comiss xmm8,DWORD PTR [r12]
+ 236      24
+ 237              	# --- cqo
+ 238 03ff 4899     	  cqo
+ 239              	# --- cvtsd2ss
+ 240 0401 F20F5AC1 	  cvtsd2ss xmm0,xmm1
+ 241 0405 F2450F5A 	  cvtsd2ss xmm8,xmm9
+ 241      C1
+ 242 040a F2450F5A 	  cvtsd2ss xmm8,QWORD PTR [r12]
+ 242      0424
+ 243              	# --- cvtsi2sd
+ 244 0410 F2450F2A 	  cvtsi2sd xmm8,r9d
+ 244      C1
+ 245 0415 F24D0F2A 	  cvtsi2sd xmm8,r9
+ 245      C1
+ 246 041a F2450F2A 	  cvtsi2sd xmm8,DWORD PTR [r12]
+ 246      0424
+ 247 0420 F24D0F2A 	  cvtsi2sd xmm8,QWORD PTR [r13]
+ 247      4500
+ 248 0426 F2480F2A 	  cvtsi2sd	xmm0, rax
+ 248      C0
+ 249 042b F2480F2A 	  cvtsi2sd	xmm0, rdx
+ 249      C2
+ 250              	# --- cvtsi2ss
+ 251 0430 F3450F2A 	  cvtsi2ss xmm8,r9d
+ 251      C1
+ 252 0435 F34D0F2A 	  cvtsi2ss xmm8,r9
+ 252      C1
+ 253 043a F3450F2A 	  cvtsi2ss xmm8,DWORD PTR [r12]
+ 253      0424
+ 254 0440 F34D0F2A 	  cvtsi2ss xmm8,QWORD PTR [r13]
+ 254      4500
+ 255              	# --- cvtss2sd
+ 256 0446 F30F5AC1 	  cvtss2sd xmm0,xmm1
+ 257 044a F3450F5A 	  cvtss2sd xmm8,xmm9
+ 257      C1
+ 258 044f F3450F5A 	  cvtss2sd xmm8,DWORD PTR [r12]
+ 258      0424
+ 259              	# --- cvttsd2si
+ 260 0455 F2480F2C 	  cvttsd2si rax,xmm0
+ 260      C0
+ 261 045a F2450F2C 	  cvttsd2si r8d,xmm9
+ 261      C1
+ 262 045f F24D0F2C 	  cvttsd2si r8,xmm9
+ 262      C1
+ 263 0464 F2450F2C 	  cvttsd2si r8d,QWORD PTR [r12]
+ 263      0424
+ 264 046a F24D0F2C 	  cvttsd2si r8,QWORD PTR [r13]
+ 264      4500
+ 265 0470 F2480F2C 	  cvttsd2si	rax, xmm0
+ 265      C0
+ 266              	# --- cvttss2si
+ 267 0475 F3450F2C 	  cvttss2si r8d,xmm9
+ 267      C1
+ 268 047a F34D0F2C 	  cvttss2si r8,xmm9
+ 268      C1
+ 269 047f F3450F2C 	  cvttss2si r8d,DWORD PTR [r12]
+ 269      0424
+ 270 0485 F34D0F2C 	  cvttss2si r8,DWORD PTR [r13]
+ 270      4500
+ 271              	# --- cwd
+ 272 048b 6699     	  cwd
+ 273              	# --- cwde
+ 274 048d 98       	  cwde
+ 275              	# --- dec
+ 276 048e FEC8     	  dec al
+ 277 0490 49FFC8   	  dec r8
+ 278              	# --- div
+ 279 0493 F6F1     	  div cl
+ 280 0495 66F7F1   	  div cx
+ 281 0498 F7F1     	  div ecx
+ 282 049a 48F7F1   	  div rcx
+ 283              	# --- divsd
+ 284 049d F20F5EC1 	  divsd xmm0,xmm1
+ 285 04a1 F2450F5E 	  divsd xmm8,xmm9
+ 285      C1
+ 286 04a6 F2450F5E 	  divsd xmm8,QWORD PTR [r12]
+ 286      0424
+ 287              	# --- divss
+ 288 04ac F30F5EC1 	  divss xmm0,xmm1
+ 289 04b0 F3450F5E 	  divss xmm8,xmm9
+ 289      C1
+ 290 04b5 F3450F5E 	  divss xmm8,DWORD PTR [r12]
+ 290      0424
+ 291              	# --- faddp
+ 292 04bb DEC1     	  faddp
+ 293 04bd DEC1     	  faddp st(1),st(0)
+ 294 04bf DEC2     	  faddp st(2),st(0)
+ 295 04c1 DEC3     	  faddp st(3),st(0)
+ 296 04c3 DEC4     	  faddp st(4),st(0)
+ 297 04c5 DEC5     	  faddp st(5),st(0)
+ 298 04c7 DEC6     	  faddp st(6),st(0)
+ 299 04c9 DEC7     	  faddp st(7),st(0)
+ 300 04cb DEC1     	  faddp	st(1), st
+ 301              	# --- fchs
+ 302 04cd D9E0     	  fchs
+ 303              	# --- fdivp
+ 304 04cf DEF9     	  fdivp
+ 305 04d1 DEF9     	  fdivp st(1),st(0)
+ 306 04d3 DEFA     	  fdivp st(2),st(0)
+ 307 04d5 DEFB     	  fdivp st(3),st(0)
+ 308 04d7 DEFC     	  fdivp st(4),st(0)
+ 309 04d9 DEFD     	  fdivp st(5),st(0)
+ 310 04db DEFE     	  fdivp st(6),st(0)
+ 311 04dd DEFF     	  fdivp st(7),st(0)
+ 312              	# --- fdivrp
+ 313 04df DEF1     	  fdivrp
+ 314 04e1 DEF1     	  fdivrp st(1),st(0)
+ 315 04e3 DEF2     	  fdivrp st(2),st(0)
+ 316 04e5 DEF3     	  fdivrp st(3),st(0)
+ 317 04e7 DEF4     	  fdivrp st(4),st(0)
+ 318 04e9 DEF5     	  fdivrp st(5),st(0)
+ 319 04eb DEF6     	  fdivrp st(6),st(0)
+ 320 04ed DEF7     	  fdivrp st(7),st(0)
+ 321              	# --- fild
+ 322 04ef DF00     	  fild WORD PTR [rax]
+ 323 04f1 DB00     	  fild DWORD PTR [rax]
+ 324 04f3 DF28     	  fild QWORD PTR [rax]
+ 325 04f5 41DF6D00 	  fild QWORD PTR [r13]
+ 326              	# --- fistp
+ 327 04f9 DF18     	  fistp WORD PTR [rax]
+ 328 04fb DB18     	  fistp DWORD PTR [rax]
+ 329 04fd DF38     	  fistp QWORD PTR [rax]
+ 330 04ff 41DF7D00 	  fistp QWORD PTR [r13]
+ 331 0503 DF7DF0   	  fistp	QWORD PTR -16[rbp]
+ 332              	# --- fld
+ 333 0506 D9C1     	  fld st(1)
+ 334 0508 D900     	  fld DWORD PTR [rax]
+ 335 050a DD00     	  fld QWORD PTR [rax]
+ 336 050c DB28     	  fld TBYTE PTR [rax]
+ 337 050e D9C0     	  fld st(0)
+ 338 0510 D9C2     	  fld st(2)
+ 339 0512 D9C3     	  fld st(3)
+ 340 0514 D9C4     	  fld st(4)
+ 341 0516 D9C5     	  fld st(5)
+ 342 0518 D9C6     	  fld st(6)
+ 343 051a D9C7     	  fld st(7)
+ 344 051c 41DB6D00 	  fld TBYTE PTR [r13]
+ 345 0520 DB6D10   	  fld	TBYTE PTR 16[rbp]
+ 346 0523 DB6D20   	  fld	TBYTE PTR 32[rbp]
+ 347 0526 DB6D10   	  fld	TBYTE PTR [rbp+16]
+ 348 0529 DB6D20   	  fld	TBYTE PTR [rbp+32]
+ 349              	# --- fld1
+ 350 052c D9E8     	  fld1
+ 351              	# --- fldcw
+ 352 052e D928     	  fldcw WORD PTR [rax]
+ 353 0530 41D96D00 	  fldcw WORD PTR [r13]
+ 354 0534 D96DFC   	  fldcw	WORD PTR -4[rbp]
+ 355 0537 D96DFE   	  fldcw	WORD PTR -2[rbp]
+ 356              	# --- fldz
+ 357 053a D9EE     	  fldz
+ 358              	# --- fmulp
+ 359 053c DEC9     	  fmulp
+ 360 053e DEC9     	  fmulp st(1),st(0)
+ 361 0540 DECA     	  fmulp st(2),st(0)
+ 362 0542 DECB     	  fmulp st(3),st(0)
+ 363 0544 DECC     	  fmulp st(4),st(0)
+ 364 0546 DECD     	  fmulp st(5),st(0)
+ 365 0548 DECE     	  fmulp st(6),st(0)
+ 366 054a DECF     	  fmulp st(7),st(0)
+ 367              	# --- fnstcw
+ 368 054c D938     	  fnstcw WORD PTR [rax]
+ 369 054e 41D97D00 	  fnstcw WORD PTR [r13]
+ 370 0552 D97DFE   	  fnstcw	WORD PTR -2[rbp]
+ 371              	# --- fstp
+ 372 0555 DD18     	  fstp QWORD PTR [rax]
+ 373 0557 DB38     	  fstp TBYTE PTR [rax]
+ 374 0559 D918     	  fstp DWORD PTR [rax]
+ 375 055b DDD8     	  fstp st(0)
+ 376 055d DDD9     	  fstp st(1)
+ 377 055f DDDA     	  fstp st(2)
+ 378 0561 DDDB     	  fstp st(3)
+ 379 0563 DDDC     	  fstp st(4)
+ 380 0565 DDDD     	  fstp st(5)
+ 381 0567 DDDE     	  fstp st(6)
+ 382 0569 DDDF     	  fstp st(7)
+ 383 056b 41DB7D00 	  fstp TBYTE PTR [r13]
+ 384              	# --- fsubp
+ 385 056f DEE9     	  fsubp
+ 386 0571 DEE9     	  fsubp st(1),st(0)
+ 387 0573 DEEA     	  fsubp st(2),st(0)
+ 388 0575 DEEB     	  fsubp st(3),st(0)
+ 389 0577 DEEC     	  fsubp st(4),st(0)
+ 390 0579 DEED     	  fsubp st(5),st(0)
+ 391 057b DEEE     	  fsubp st(6),st(0)
+ 392 057d DEEF     	  fsubp st(7),st(0)
+ 393              	# --- fsubrp
+ 394 057f DEE1     	  fsubrp
+ 395 0581 DEE1     	  fsubrp st(1),st(0)
+ 396 0583 DEE2     	  fsubrp st(2),st(0)
+ 397 0585 DEE3     	  fsubrp st(3),st(0)
+ 398 0587 DEE4     	  fsubrp st(4),st(0)
+ 399 0589 DEE5     	  fsubrp st(5),st(0)
+ 400 058b DEE6     	  fsubrp st(6),st(0)
+ 401 058d DEE7     	  fsubrp st(7),st(0)
+ 402              	# --- fucomip
+ 403 058f DFE8     	  fucomip st(0),st(0)
+ 404 0591 DFE9     	  fucomip st(0),st(1)
+ 405 0593 DFEA     	  fucomip st(0),st(2)
+ 406 0595 DFEB     	  fucomip st(0),st(3)
+ 407 0597 DFEC     	  fucomip st(0),st(4)
+ 408 0599 DFED     	  fucomip st(0),st(5)
+ 409 059b DFEE     	  fucomip st(0),st(6)
+ 410 059d DFEF     	  fucomip st(0),st(7)
+ 411              	# --- fxch
+ 412 059f D9C9     	  fxch st(1)
+ 413 05a1 D9C9     	  fxch
+ 414 05a3 D9C8     	  fxch st(0)
+ 415 05a5 D9CA     	  fxch st(2)
+ 416 05a7 D9CB     	  fxch st(3)
+ 417 05a9 D9CC     	  fxch st(4)
+ 418 05ab D9CD     	  fxch st(5)
+ 419 05ad D9CE     	  fxch st(6)
+ 420 05af D9CF     	  fxch st(7)
+ 421              	# --- idiv
+ 422 05b1 F6F9     	  idiv cl
+ 423 05b3 66F7F9   	  idiv cx
+ 424 05b6 F7F9     	  idiv ecx
+ 425 05b8 48F7F9   	  idiv rcx
+ 426 05bb 48F77DF0 	  idiv	QWORD PTR [rbp-16]
+ 427              	# --- imul
+ 428 05bf F6E9     	  imul cl
+ 429 05c1 66F7E9   	  imul cx
+ 430 05c4 F7E9     	  imul ecx
+ 431 05c6 48F7E9   	  imul rcx
+ 432 05c9 4D6BC180 	  imul r8,r9,-128
+ 433 05cd 4D69C180 	  imul r8,r9,128
+ 433      000000
+ 434 05d4 486BC007 	  imul rax,7
+ 435 05d8 6B0103   	  imul eax,DWORD PTR [rcx],3
+ 436 05db 660FAFC1 	  imul ax,cx
+ 437 05df 0FAFC1   	  imul eax,ecx
+ 438 05e2 4D0FAFC1 	  imul r8,r9
+ 439 05e6 486BC37F 	  imul rax,rbx,127
+ 440 05ea 4869C380 	  imul rax,rbx,128
+ 440      000000
+ 441              	# --- inc
+ 442 05f1 FEC0     	  inc al
+ 443 05f3 49FFC0   	  inc r8
+ 444 05f6 66FF01   	  inc WORD PTR [rcx]
+ 445              	# --- ja
+ 446 05f9 0F870000 	  ja .Lyes_ja
+ 446      0000
+ 447 05ff 0F877D08 	  ja .Lend
+ 447      0000
+ 448              	# --- jae
+ 449 0605 0F830000 	  jae .Lyes_jae
+ 449      0000
+ 450 060b 0F837108 	  jae .Lend
+ 450      0000
+ 451              	# --- jb
+ 452 0611 0F820000 	  jb .Lyes_jb
+ 452      0000
+ 453 0617 0F826508 	  jb .Lend
+ 453      0000
+ 454              	# --- jbe
+ 455 061d 0F860000 	  jbe .Lyes_jbe
+ 455      0000
+ 456 0623 0F865908 	  jbe .Lend
+ 456      0000
+ 457              	# --- jc
+ 458 0629 0F820000 	  jc .Lyes_jc
+ 458      0000
+ 459 062f 0F824D08 	  jc .Lend
+ 459      0000
+ 460              	# --- je
+ 461 0635 0F840000 	  je .Lyes_je
+ 461      0000
+ 462 063b 0F840000 	  je external
+ 462      0000
+ 463 0641 0F843B08 	  je .Lend
+ 463      0000
+ 464 0647 0F840000 	  je .Ltarget
+ 464      0000
+ 465 064d 0F840000 	  je ext
+ 465      0000
+ 466              	# --- jg
+ 467 0653 0F8F0000 	  jg .Lyes_jg
+ 467      0000
+ 468 0659 0F8F2308 	  jg .Lend
+ 468      0000
+ 469              	# --- jge
+ 470 065f 0F8D0000 	  jge .Lyes_jge
+ 470      0000
+ 471 0665 0F8D1708 	  jge .Lend
+ 471      0000
+ 472 066b 0F8D0000 	  jge	.L2
+ 472      0000
+ 473              	# --- jl
+ 474 0671 0F8C0000 	  jl .Lyes_jl
+ 474      0000
+ 475 0677 0F8C0508 	  jl .Lend
+ 475      0000
+ 476              	# --- jle
+ 477 067d 0F8E0000 	  jle .Lyes_jle
+ 477      0000
+ 478 0683 0F8EF907 	  jle .Lend
+ 478      0000
+ 479              	# --- jmp
+ 480 0689 E9000000 	  jmp external
+ 480      00
+ 481 068e E9ED0700 	  jmp .Lbegin
+ 481      00
+ 482 0693 FFE0     	  jmp rax
+ 483 0695 41FF2424 	  jmp QWORD PTR [r12]
+ 484 0699 E9E40700 	  jmp .Lend
+ 484      00
+ 485 069e E9000000 	  jmp .Ltarget
+ 485      00
+ 486 06a3 E9000000 	  jmp ext
+ 486      00
+ 487 06a8 E9000000 	  jmp fun@PLT
+ 487      00
+ 488 06ad E9000000 	  jmp	.L3
+ 488      00
+ 489 06b2 E9000000 	  jmp	.L4
+ 489      00
+ 490 06b7 E9000000 	  jmp	.L7
+ 490      00
+ 491              	# --- jna
+ 492 06bc 0F860000 	  jna .Lyes_jna
+ 492      0000
+ 493 06c2 0F86BA07 	  jna .Lend
+ 493      0000
+ 494              	# --- jnae
+ 495 06c8 0F820000 	  jnae .Lyes_jnae
+ 495      0000
+ 496 06ce 0F82AE07 	  jnae .Lend
+ 496      0000
+ 497              	# --- jnb
+ 498 06d4 0F830000 	  jnb .Lyes_jnb
+ 498      0000
+ 499 06da 0F83A207 	  jnb .Lend
+ 499      0000
+ 500 06e0 0F830000 	  jnb	.L6
+ 500      0000
+ 501              	# --- jnbe
+ 502 06e6 0F870000 	  jnbe .Lyes_jnbe
+ 502      0000
+ 503 06ec 0F879007 	  jnbe .Lend
+ 503      0000
+ 504              	# --- jnc
+ 505 06f2 0F830000 	  jnc .Lyes_jnc
+ 505      0000
+ 506 06f8 0F838407 	  jnc .Lend
+ 506      0000
+ 507              	# --- jne
+ 508 06fe 0F850000 	  jne .Lyes_jne
+ 508      0000
+ 509 0704 0F857807 	  jne .Lend
+ 509      0000
+ 510              	# --- jng
+ 511 070a 0F8E0000 	  jng .Lyes_jng
+ 511      0000
+ 512 0710 0F8E6C07 	  jng .Lend
+ 512      0000
+ 513              	# --- jnge
+ 514 0716 0F8C0000 	  jnge .Lyes_jnge
+ 514      0000
+ 515 071c 0F8C6007 	  jnge .Lend
+ 515      0000
+ 516              	# --- jnl
+ 517 0722 0F8D0000 	  jnl .Lyes_jnl
+ 517      0000
+ 518 0728 0F8D5407 	  jnl .Lend
+ 518      0000
+ 519              	# --- jnle
+ 520 072e 0F8F0000 	  jnle .Lyes_jnle
+ 520      0000
+ 521 0734 0F8F4807 	  jnle .Lend
+ 521      0000
+ 522              	# --- jno
+ 523 073a 0F810000 	  jno .Lyes_jno
+ 523      0000
+ 524 0740 0F813C07 	  jno .Lend
+ 524      0000
+ 525              	# --- jnp
+ 526 0746 0F8B0000 	  jnp .Lyes_jnp
+ 526      0000
+ 527 074c 0F8B3007 	  jnp .Lend
+ 527      0000
+ 528              	# --- jns
+ 529 0752 0F890000 	  jns .Lyes_jns
+ 529      0000
+ 530 0758 0F892407 	  jns .Lend
+ 530      0000
+ 531              	# --- jnz
+ 532 075e 0F850000 	  jnz .Lyes_jnz
+ 532      0000
+ 533 0764 0F851807 	  jnz .Lend
+ 533      0000
+ 534              	# --- jo
+ 535 076a 0F800000 	  jo .Lyes_jo
+ 535      0000
+ 536 0770 0F800C07 	  jo .Lend
+ 536      0000
+ 537              	# --- jp
+ 538 0776 0F8A0000 	  jp .Lyes_jp
+ 538      0000
+ 539 077c 0F8A0007 	  jp .Lend
+ 539      0000
+ 540              	# --- jpe
+ 541 0782 0F8A0000 	  jpe .Lyes_jpe
+ 541      0000
+ 542 0788 0F8AF406 	  jpe .Lend
+ 542      0000
+ 543              	# --- jpo
+ 544 078e 0F8B0000 	  jpo .Lyes_jpo
+ 544      0000
+ 545 0794 0F8BE806 	  jpo .Lend
+ 545      0000
+ 546              	# --- js
+ 547 079a 0F880000 	  js .Lyes_js
+ 547      0000
+ 548 07a0 0F88DC06 	  js .Lend
+ 548      0000
+ 549 07a6 0F880000 	  js	.L2
+ 549      0000
+ 550              	# --- jz
+ 551 07ac 0F840000 	  jz .Lyes_jz
+ 551      0000
+ 552 07b2 0F84CA06 	  jz .Lend
+ 552      0000
+ 553              	# --- lea
+ 554 07b8 668D4108 	  lea ax,[rcx+8]
+ 555 07bc 8D4108   	  lea eax,[rcx+8]
+ 556 07bf 488D4491 	  lea rax,[rcx+rdx*4+16]
+ 556      10
+ 557 07c4 488D0500 	  lea rax,[rip+.Ltarget]
+ 557      000000
+ 558 07cb 488D0500 	  lea rax,[rip+obj@GOTPCREL]
+ 558      000000
+ 559 07d2 488D0500 	  lea rax,[rip+target]
+ 559      000000
+ 560 07d9 488D0500 	  lea rax,[rip+ext]
+ 560      000000
+ 561 07e0 488D8000 	  lea rax,[rax+t@tpoff]
+ 561      000000
+ 562              	# --- leave
+ 563 07e7 C9       	  leave
+ 564              	# --- mov
+ 565 07e8 4889D8   	  mov rax,rbx
+ 566 07eb 488B03   	  mov rax,QWORD PTR [rbx]
+ 567 07ee 488903   	  mov QWORD PTR [rbx],rax
+ 568 07f1 488B4308 	  mov rax,QWORD PTR [rbx+8]
+ 569 07f5 C60001   	  mov BYTE PTR [rax],1
+ 570 07f8 488B0500 	  mov rax,QWORD PTR ext@GOTPCREL[rip]
+ 570      000000
+ 571 07ff 8B00     	  mov eax,DWORD PTR [rax]
+ 572 0801 BF2A0000 	  mov edi, 42
+ 572      00
+ 573 0806 4889D8   	  mov rax, rbx
+ 574 0809 B82A0000 	  mov eax,42
+ 574      00
+ 575 080e 66B82A00 	  mov ax,42
+ 576 0812 B02A     	  mov al,42
+ 577 0814 4989C0   	  mov r8,rax
+ 578 0817 4189C7   	  mov r15d,eax
+ 579 081a 88DC     	  mov ah,bl
+ 580 081c 4088C4   	  mov spl,al
+ 581 081f 648B0425 	  mov eax,DWORD PTR fs:t@tpoff
+ 581      00000000 
+ 582 0827 488B0500 	  mov rax,QWORD PTR t@gottpoff[rip]
+ 582      000000
+ 583 082e B8070000 	  mov eax,7
+ 583      00
+ 584 0833 48C7C02A 	  mov rax,42
+ 584      000000
+ 585 083a 48C7C0FF 	  mov rax,-1
+ 585      FFFFFF
+ 586 0841 48B8FFFF 	  mov rax,0xffffffff
+ 586      FFFF0000 
+ 586      0000
+ 587 084b 488B01   	  mov rax,QWORD PTR [rcx]
+ 588 084e 488901   	  mov QWORD PTR [rcx],rax
+ 589 0851 C6012A   	  mov BYTE PTR [rcx],42
+ 590 0854 88C8     	  mov al,cl
+ 591 0856 6689C8   	  mov ax,cx
+ 592 0859 89C8     	  mov eax,ecx
+ 593 085b 4889C8   	  mov rax,rcx
+ 594 085e 41B80A00 	  mov r8d,10
+ 594      0000
+ 595 0864 41B91400 	  mov r9d,20
+ 595      0000
+ 596 086a B8000000 	  mov eax,0
+ 596      00
+ 597 086f B8010000 	  mov eax,1
+ 597      00
+ 598 0874 4C89C0   	  mov rax,r8
+ 599 0877 4889D1   	  mov rcx,rdx
+ 600 087a B83C0000 	  mov eax,60
+ 600      00
+ 601 087f BF2A0000 	  mov edi,42
+ 601      00
+ 602 0884 4889E5   	  mov	rbp, rsp
+ 603 0887 668945FC 	  mov	WORD PTR -4[rbp], ax
+ 604 088b 488B45F0 	  mov	rax, QWORD PTR -16[rbp]
+ 605 088f 488B0C25 	  mov rcx,QWORD PTR [0x7fffffff]
+ 605      FFFFFF7F 
+ 606 0897 488B0C25 	  mov rcx,QWORD PTR [-2147483648]
+ 606      00000080 
+ 607 089f 644BC784 	  mov QWORD PTR fs:[r13+r12*4+128],42
+ 607      A5800000 
+ 607      002A0000 
+ 607      00
+ 608 08ac 488B00   	  mov rax,QWORD PTR [rax]
+ 609 08af 488B4310 	  mov rax,QWORD PTR [rbx+16]
+ 610 08b3 488B43F8 	  mov rax,QWORD PTR [rbx-8]
+ 611 08b7 488B8300 	  mov rax,QWORD PTR [rbx-2147483648]
+ 611      000080
+ 612 08be 488B83FF 	  mov rax,QWORD PTR [rbx+2147483647]
+ 612      FFFF7F
+ 613 08c5 488B857F 	  mov rax,QWORD PTR [rbp-129]
+ 613      FFFFFF
+ 614 08cc 488B4580 	  mov rax,QWORD PTR [rbp-128]
+ 615 08d0 488B457F 	  mov rax,QWORD PTR [rbp+127]
+ 616 08d4 488B8580 	  mov rax,QWORD PTR [rbp+128]
+ 616      000000
+ 617 08db 64488B45 	  mov rax,QWORD PTR fs:[rbp-8]
+ 617      F8
+ 618 08e0 6466418B 	  mov ax,WORD PTR fs:[r8]
+ 618      00
+ 619 08e5 48C7C000 	  mov rax,OFFSET FLAT:ext
+ 619      000000
+ 620 08ec B8000000 	  mov eax,OFFSET FLAT:ext
+ 620      00
+ 621 08f1 488B03   	  mov rax,[rbx]
+ 622 08f4 4088C5   	  mov bpl,al
+ 623 08f7 4088C6   	  mov sil,al
+ 624 08fa 4088C7   	  mov dil,al
+ 625 08fd 88E0     	  mov al,ah
+ 626 08ff 4188C0   	  mov r8b,al
+ 627 0902 488B8380 	  mov rax,QWORD PTR [rbx+128]
+ 627      000000
+ 628 0909 48B80000 	  mov rax,2147483648
+ 628      00800000 
+ 628      0000
+ 629 0913 48C7C0FF 	  mov rax,0xffffffffffffffff
+ 629      FFFFFF
+ 630 091a B8FFFFFF 	  mov eax,0xffffffff
+ 630      FF
+ 631 091f 4A8B04E0 	  mov rax,QWORD PTR [rax+r12*8]
+ 632 0923 4B8B44E5 	  mov rax,QWORD PTR [r13+r12*8]
+ 632      00
+ 633 0928 4F8B048C 	  mov r8,QWORD PTR [r12+r9*4]
+ 634 092c 488B0500 	  mov rax,QWORD PTR [rip+ext]
+ 634      000000
+ 635 0933 488B0510 	  mov rax,QWORD PTR [rip+16]
+ 635      000000
+ 636 093a 488B0500 	  mov rax,QWORD PTR [rip]
+ 636      000000
+ 637 0941 C6050000 	  mov BYTE PTR [rip+ext],1
+ 637      000001
+ 638 0948 48C70500 	  mov QWORD PTR [rip+ext],1
+ 638      00000001 
+ 638      000000
+ 639 0953 488B440B 	  mov rax,QWORD PTR [rbx+rcx*1+16]
+ 639      10
+ 640 0958 488B444B 	  mov rax,QWORD PTR [rbx+rcx*2+16]
+ 640      10
+ 641 095d 488B448B 	  mov rax,QWORD PTR [rbx+rcx*4+16]
+ 641      10
+ 642 0962 488B44CB 	  mov rax,QWORD PTR [rbx+rcx*8+16]
+ 642      10
+ 643 0967 66C70001 	  mov WORD PTR [rax],1
+ 643      00
+ 644 096c C7000100 	  mov DWORD PTR [rax],1
+ 644      0000
+ 645 0972 48C70001 	  mov QWORD PTR [rax],1
+ 645      000000
+ 646 0979 66B83412 	  mov ax,0x1234
+ 647 097d B8785634 	  mov eax,0x12345678
+ 647      12
+ 648 0982 498B8580 	  mov rax,QWORD PTR [r13+128]
+ 648      000000
+ 649 0989 488B8424 	  mov rax,QWORD PTR [rsp+128]
+ 649      80000000 
+ 650 0991 498B8424 	  mov rax,QWORD PTR [r12+128]
+ 650      80000000 
+ 651 0999 488B4500 	  mov rax,QWORD PTR [rbp]
+ 652 099d 498B4500 	  mov rax,QWORD PTR [r13]
+ 653 09a1 488B0424 	  mov rax,QWORD PTR [rsp]
+ 654 09a5 498B0424 	  mov rax,QWORD PTR [r12]
+ 655 09a9 488B8500 	  mov rax,QWORD PTR [rbp+ext]
+ 655      000000
+ 656 09b0 498B8500 	  mov rax,QWORD PTR [r13+ext+8]
+ 656      000000
+ 657 09b7 88D8     	  mov al,bl
+ 658 09b9 6689D8   	  mov ax,bx
+ 659 09bc 89D8     	  mov eax,ebx
+ 660 09be 488B0500 	  mov rax,QWORD PTR [rip+obj@GOTPCREL+8]
+ 660      000000
+ 661 09c5 488B0500 	  mov rax,QWORD PTR obj@GOTPCREL[rip]
+ 661      000000
+ 662 09cc 8B050000 	  mov eax,DWORD PTR obj@GOTPCREL[rip]
+ 662      0000
+ 663 09d2 648B00   	  mov eax,DWORD PTR fs:[rax]
+ 664 09d5 C7050000 	  mov DWORD PTR [rip+ext],7
+ 664      00000700 
+ 664      0000
+ 665 09df B8000000 	  mov eax,OFFSET FLAT:ext+4
+ 665      00
+ 666 09e4 488B0C25 	  mov rcx,QWORD PTR [ext]
+ 666      00000000 
+ 667 09ec 48C7C000 	  mov rax,OFFSET FLAT:ext-8
+ 667      000000
+ 668 09f3 648B0425 	  mov eax,DWORD PTR fs:[t@tpoff+4]
+ 668      00000000 
+ 669 09fb 64488B04 	  mov rax,QWORD PTR fs:0
+ 669      25000000 
+ 669      00
+ 670 0a04 488B1500 	  mov rdx,QWORD PTR ext@GOTPCREL[rip]
+ 670      000000
+ 671 0a0b BF000000 	  mov	edi, OFFSET FLAT:.LC0
+ 671      00
+ 672 0a10 B8000000 	  mov	eax, 0
+ 672      00
+ 673 0a15 48897DF8 	  mov	QWORD PTR [rbp-8], rdi
+ 674 0a19 488975F0 	  mov	QWORD PTR [rbp-16], rsi
+ 675 0a1d 488B45F8 	  mov	rax, QWORD PTR [rbp-8]
+ 676 0a21 8B150000 	  mov	edx, DWORD PTR "g"[rip]
+ 676      0000
+ 677 0a27 8B050000 	  mov	eax, DWORD PTR "z"[rip]
+ 677      0000
+ 678 0a2d 488B0500 	  mov	rax, QWORD PTR "s"[rip]
+ 678      000000
+ 679 0a34 4889C2   	  mov	rdx, rax
+ 680 0a37 B82A0000 	  mov	eax, 42
+ 680      00
+ 681              	# --- movabs
+ 682 0a3c A0F0DEBC 	  movabs al,BYTE PTR [0x123456789abcdef0]
+ 682      9A785634 
+ 682      12
+ 683 0a45 A2F0DEBC 	  movabs BYTE PTR [0x123456789abcdef0],al
+ 683      9A785634 
+ 683      12
+ 684 0a4e 48A1F0DE 	  movabs rax,QWORD PTR [0x123456789abcdef0]
+ 684      BC9A7856 
+ 684      3412
+ 685 0a58 48A3F0DE 	  movabs QWORD PTR [0x123456789abcdef0],rax
+ 685      BC9A7856 
+ 685      3412
+ 686 0a62 48B82A00 	  movabs rax,42
+ 686      00000000 
+ 686      0000
+ 687 0a6c 48B8EFCD 	  movabs rax,0x0123456789abcdef
+ 687      AB896745 
+ 687      2301
+ 688 0a76 48B80000 	  movabs rax,OFFSET FLAT:ext
+ 688      00000000 
+ 688      0000
+ 689 0a80 48B80100 	  movabs rax,1
+ 689      00000000 
+ 689      0000
+ 690 0a8a 48B80000 	  movabs rax,OFFSET FLAT:ext+8
+ 690      00000000 
+ 690      0000
+ 691 0a94 48BA0000 	  movabs	rdx, -9223372036854775808
+ 691      00000000 
+ 691      0080
+ 692              	# --- movaps
+ 693 0a9e 0F2810   	  movaps xmm2,XMMWORD PTR [rax]
+ 694 0aa1 0F280500 	  movaps xmm0,XMMWORD PTR [rip+data+1]
+ 694      000000
+ 695 0aa8 0F290500 	  movaps XMMWORD PTR [rip+data+1],xmm0
+ 695      000000
+ 696 0aaf 0F28C1   	  movaps xmm0,xmm1
+ 697 0ab2 450F28C1 	  movaps xmm8,xmm9
+ 698 0ab6 450F2804 	  movaps xmm8,XMMWORD PTR [r12]
+ 698      24
+ 699 0abb 450F2945 	  movaps XMMWORD PTR [r13],xmm8
+ 699      00
+ 700              	# --- movd
+ 701 0ac0 66450F6E 	  movd xmm8,r9d
+ 701      C1
+ 702 0ac5 66450F7E 	  movd r9d,xmm8
+ 702      C1
+ 703 0aca 66450F6E 	  movd xmm8,DWORD PTR [r12]
+ 703      0424
+ 704 0ad0 66450F7E 	  movd DWORD PTR [r13],xmm8
+ 704      4500
+ 705              	# --- movq
+ 706 0ad6 664D0F6E 	  movq xmm8,r9
+ 706      C1
+ 707 0adb 664D0F7E 	  movq r9,xmm8
+ 707      C1
+ 708 0ae0 F3450F7E 	  movq xmm8,xmm9
+ 708      C1
+ 709 0ae5 F3450F7E 	  movq xmm8,QWORD PTR [r12]
+ 709      0424
+ 710 0aeb 66450FD6 	  movq QWORD PTR [r13],xmm8
+ 710      4500
+ 711              	# --- movsb
+ 712 0af1 A4       	  movsb
+ 713              	# --- movsd
+ 714 0af2 F20F1008 	  movsd xmm1,QWORD PTR [rax]
+ 715 0af6 F20F10C1 	  movsd xmm0,xmm1
+ 716 0afa F2450F10 	  movsd xmm8,xmm9
+ 716      C1
+ 717 0aff F2450F10 	  movsd xmm8,QWORD PTR [r12]
+ 717      0424
+ 718 0b05 F2450F11 	  movsd QWORD PTR [r13],xmm8
+ 718      4500
+ 719 0b0b F20F1145 	  movsd	QWORD PTR [rbp-8], xmm0
+ 719      F8
+ 720 0b10 F20F1045 	  movsd	xmm0, QWORD PTR [rbp-8]
+ 720      F8
+ 721 0b15 F20F100D 	  movsd	xmm1, QWORD PTR .LC0[rip]
+ 721      00000000 
+ 722              	# --- movss
+ 723 0b1d F3440F10 	  movss xmm15,xmm0
+ 723      F8
+ 724 0b22 F30F1000 	  movss xmm0,DWORD PTR [rax]
+ 725 0b26 F30F10C1 	  movss xmm0,xmm1
+ 726 0b2a F3450F10 	  movss xmm8,xmm9
+ 726      C1
+ 727 0b2f F3450F10 	  movss xmm8,DWORD PTR [r12]
+ 727      0424
+ 728 0b35 F3450F11 	  movss DWORD PTR [r13],xmm8
+ 728      4500
+ 729              	# --- movsx
+ 730 0b3b 660FBEC1 	  movsx ax,cl
+ 731 0b3f 0FBEC1   	  movsx eax,cl
+ 732 0b42 480FBEC1 	  movsx rax,cl
+ 733 0b46 0FBFC1   	  movsx eax,cx
+ 734 0b49 480FBF01 	  movsx rax,WORD PTR [rcx]
+ 735 0b4d 0FBEC0   	  movsx	eax, al
+ 736              	# --- movsxd
+ 737 0b50 4863C1   	  movsxd rax,ecx
+ 738 0b53 4D630424 	  movsxd r8,DWORD PTR [r12]
+ 739              	# --- movzx
+ 740 0b57 660FB6C1 	  movzx ax,cl
+ 741 0b5b 0FB6C1   	  movzx eax,cl
+ 742 0b5e 480FB6C1 	  movzx rax,cl
+ 743 0b62 0FB7C1   	  movzx eax,cx
+ 744 0b65 480FB701 	  movzx rax,WORD PTR [rcx]
+ 745 0b69 410FB6C0 	  movzx eax,r8b
+ 746 0b6d 0FB745FE 	  movzx	eax, WORD PTR -2[rbp]
+ 747 0b71 0FB600   	  movzx	eax, BYTE PTR [rax]
+ 748              	# --- mul
+ 749 0b74 F6E1     	  mul cl
+ 750 0b76 66F7E1   	  mul cx
+ 751 0b79 F7E1     	  mul ecx
+ 752 0b7b 48F7E1   	  mul rcx
+ 753              	# --- mulsd
+ 754 0b7e F20F59C1 	  mulsd xmm0,xmm1
+ 755 0b82 F2450F59 	  mulsd xmm8,xmm9
+ 755      C1
+ 756 0b87 F2450F59 	  mulsd xmm8,QWORD PTR [r12]
+ 756      0424
+ 757              	# --- mulss
+ 758 0b8d F30F59C1 	  mulss xmm0,xmm1
+ 759 0b91 F3450F59 	  mulss xmm8,xmm9
+ 759      C1
+ 760 0b96 F3450F59 	  mulss xmm8,DWORD PTR [r12]
+ 760      0424
+ 761              	# --- neg
+ 762 0b9c 48F7D8   	  neg rax
+ 763 0b9f F619     	  neg BYTE PTR [rcx]
+ 764              	# --- nop
+ 765              	# --- not
+ 766 0ba1 48F7D0   	  not rax
+ 767 0ba4 66F711   	  not WORD PTR [rcx]
+ 768              	# --- or
+ 769 0ba7 4D09C8   	  or r8,r9
+ 770 0baa 800901   	  or BYTE PTR [rcx],1
+ 771 0bad 08C8     	  or al,cl
+ 772 0baf 410A00   	  or al,BYTE PTR [r8]
+ 773 0bb2 410800   	  or BYTE PTR [r8],al
+ 774 0bb5 0C07     	  or al,7
+ 775 0bb7 6609C8   	  or ax,cx
+ 776 0bba 66410B00 	  or ax,WORD PTR [r8]
+ 777 0bbe 66410900 	  or WORD PTR [r8],ax
+ 778 0bc2 6683C807 	  or ax,7
+ 779 0bc6 09C8     	  or eax,ecx
+ 780 0bc8 410B00   	  or eax,DWORD PTR [r8]
+ 781 0bcb 410900   	  or DWORD PTR [r8],eax
+ 782 0bce 83C807   	  or eax,7
+ 783 0bd1 4809C8   	  or rax,rcx
+ 784 0bd4 490B00   	  or rax,QWORD PTR [r8]
+ 785 0bd7 490900   	  or QWORD PTR [r8],rax
+ 786 0bda 4883C807 	  or rax,7
+ 787 0bde 80CC0C   	  or	ah, 12
+ 788 0be1 4809C2   	  or	rdx, rax
+ 789              	# --- pop
+ 790 0be4 5B       	  pop rbx
+ 791 0be5 4158     	  pop r8
+ 792 0be7 6658     	  pop ax
+ 793 0be9 8F01     	  pop QWORD PTR [rcx]
+ 794 0beb 5D       	  pop	rbp
+ 795              	# --- push
+ 796 0bec 50       	  push rax
+ 797 0bed 4150     	  push r8
+ 798 0bef 6650     	  push ax
+ 799 0bf1 FF31     	  push QWORD PTR [rcx]
+ 800 0bf3 6A80     	  push -128
+ 801 0bf5 68800000 	  push 128
+ 801      00
+ 802 0bfa 55       	  push	rbp
+ 803              	# --- pxor
+ 804 0bfb 660FEF05 	  pxor xmm0,XMMWORD PTR [rip+data+0]
+ 804      00000000 
+ 805 0c03 660FEF05 	  pxor xmm0,XMMWORD PTR [rip+data+1]
+ 805      00000000 
+ 806 0c0b 660FEFC1 	  pxor xmm0,xmm1
+ 807 0c0f 66450FEF 	  pxor xmm8,xmm9
+ 807      C1
+ 808 0c14 66450FEF 	  pxor xmm8,XMMWORD PTR [r12]
+ 808      0424
+ 809 0c1a 660FEFC0 	  pxor	xmm0, xmm0
+ 810              	# --- rep
+ 811 0c1e F3A4     	  rep movsb
+ 812              	# --- ret
+ 813              	# --- sal
+ 814 0c20 49C1E002 	  sal r8,2
+ 815 0c24 48C1E002 	  sal	rax, 2
+ 816              	# --- sar
+ 817 0c28 48C1F8FF 	  sar rax,255
+ 818 0c2c 49D3F8   	  sar r8,cl
+ 819              	# --- sbb
+ 820 0c2f 4D19C8   	  sbb r8,r9
+ 821 0c32 18C8     	  sbb al,cl
+ 822 0c34 411A00   	  sbb al,BYTE PTR [r8]
+ 823 0c37 411800   	  sbb BYTE PTR [r8],al
+ 824 0c3a 1C07     	  sbb al,7
+ 825 0c3c 6619C8   	  sbb ax,cx
+ 826 0c3f 66411B00 	  sbb ax,WORD PTR [r8]
+ 827 0c43 66411900 	  sbb WORD PTR [r8],ax
+ 828 0c47 6683D807 	  sbb ax,7
+ 829 0c4b 19C8     	  sbb eax,ecx
+ 830 0c4d 411B00   	  sbb eax,DWORD PTR [r8]
+ 831 0c50 411900   	  sbb DWORD PTR [r8],eax
+ 832 0c53 83D807   	  sbb eax,7
+ 833 0c56 4819C8   	  sbb rax,rcx
+ 834 0c59 491B00   	  sbb rax,QWORD PTR [r8]
+ 835 0c5c 491900   	  sbb QWORD PTR [r8],rax
+ 836 0c5f 4883D807 	  sbb rax,7
+ 837              	# --- seta
+ 838 0c63 410F97C0 	  seta r8b
+ 839              	# --- setae
+ 840 0c67 410F93C0 	  setae r8b
+ 841              	# --- setb
+ 842 0c6b 410F92C0 	  setb r8b
+ 843              	# --- setbe
+ 844 0c6f 410F96C0 	  setbe r8b
+ 845              	# --- setc
+ 846 0c73 410F92C0 	  setc r8b
+ 847              	# --- sete
+ 848 0c77 410F94C0 	  sete r8b
+ 849 0c7b 0F94C0   	  sete al
+ 850 0c7e 410F9404 	  sete BYTE PTR [r12]
+ 850      24
+ 851 0c83 0F94C4   	  sete ah
+ 852 0c86 400F94C4 	  sete spl
+ 853              	# --- setg
+ 854 0c8a 410F9FC0 	  setg r8b
+ 855              	# --- setge
+ 856 0c8e 410F9DC0 	  setge r8b
+ 857              	# --- setl
+ 858 0c92 410F9CC0 	  setl r8b
+ 859              	# --- setle
+ 860 0c96 410F9EC0 	  setle r8b
+ 861              	# --- setna
+ 862 0c9a 410F96C0 	  setna r8b
+ 863              	# --- setnae
+ 864 0c9e 410F92C0 	  setnae r8b
+ 865              	# --- setnb
+ 866 0ca2 410F93C0 	  setnb r8b
+ 867              	# --- setnbe
+ 868 0ca6 410F97C0 	  setnbe r8b
+ 869              	# --- setnc
+ 870 0caa 410F93C0 	  setnc r8b
+ 871              	# --- setne
+ 872 0cae 410F95C0 	  setne r8b
+ 873              	# --- setng
+ 874 0cb2 410F9EC0 	  setng r8b
+ 875              	# --- setnge
+ 876 0cb6 410F9CC0 	  setnge r8b
+ 877              	# --- setnl
+ 878 0cba 410F9DC0 	  setnl r8b
+ 879              	# --- setnle
+ 880 0cbe 410F9FC0 	  setnle r8b
+ 881              	# --- setno
+ 882 0cc2 410F91C0 	  setno r8b
+ 883              	# --- setnp
+ 884 0cc6 410F9BC0 	  setnp r8b
+ 885              	# --- setns
+ 886 0cca 410F99C0 	  setns r8b
+ 887              	# --- setnz
+ 888 0cce 410F95C0 	  setnz r8b
+ 889              	# --- seto
+ 890 0cd2 410F90C0 	  seto r8b
+ 891              	# --- setp
+ 892 0cd6 410F9AC0 	  setp r8b
+ 893              	# --- setpe
+ 894 0cda 410F9AC0 	  setpe r8b
+ 895              	# --- setpo
+ 896 0cde 410F9BC0 	  setpo r8b
+ 897              	# --- sets
+ 898 0ce2 410F98C0 	  sets r8b
+ 899              	# --- setz
+ 900 0ce6 410F94C0 	  setz r8b
+ 901              	# --- shl
+ 902 0cea 48C1E000 	  shl rax,0
+ 903 0cee C1E020   	  shl eax,32
+ 904 0cf1 48C1E040 	  shl rax,64
+ 905 0cf5 49C1E002 	  shl r8,2
+ 906 0cf9 D021     	  shl BYTE PTR [rcx],1
+ 907              	# --- shr
+ 908 0cfb 49D1E8   	  shr r8,1
+ 909 0cfe 49D1E8   	  shr r8
+ 910 0d01 48D1EA   	  shr	rdx
+ 911              	# --- sqrtsd
+ 912 0d04 F20F51C1 	  sqrtsd xmm0,xmm1
+ 913 0d08 F2450F51 	  sqrtsd xmm8,xmm9
+ 913      C1
+ 914 0d0d F2450F51 	  sqrtsd xmm8,QWORD PTR [r12]
+ 914      0424
+ 915              	# --- sqrtss
+ 916 0d13 F30F51C1 	  sqrtss xmm0,xmm1
+ 917 0d17 F3450F51 	  sqrtss xmm8,xmm9
+ 917      C1
+ 918 0d1c F3450F51 	  sqrtss xmm8,DWORD PTR [r12]
+ 918      0424
+ 919              	# --- std
+ 920 0d22 FD       	  std
+ 921              	# --- sub
+ 922 0d23 482D8000 	  sub rax,128
+ 922      0000
+ 923 0d29 4D29C8   	  sub r8,r9
+ 924 0d2c 28C8     	  sub al,cl
+ 925 0d2e 412A00   	  sub al,BYTE PTR [r8]
+ 926 0d31 412800   	  sub BYTE PTR [r8],al
+ 927 0d34 2C07     	  sub al,7
+ 928 0d36 6629C8   	  sub ax,cx
+ 929 0d39 66412B00 	  sub ax,WORD PTR [r8]
+ 930 0d3d 66412900 	  sub WORD PTR [r8],ax
+ 931 0d41 6683E807 	  sub ax,7
+ 932 0d45 29C8     	  sub eax,ecx
+ 933 0d47 412B00   	  sub eax,DWORD PTR [r8]
+ 934 0d4a 412900   	  sub DWORD PTR [r8],eax
+ 935 0d4d 83E807   	  sub eax,7
+ 936 0d50 4829C8   	  sub rax,rcx
+ 937 0d53 492B00   	  sub rax,QWORD PTR [r8]
+ 938 0d56 492900   	  sub QWORD PTR [r8],rax
+ 939 0d59 4883E807 	  sub rax,7
+ 940 0d5d 4883EB01 	  sub rbx,1
+ 941 0d61 4883EC08 	  sub rsp,8
+ 942              	# --- subsd
+ 943 0d65 F20F5CC1 	  subsd xmm0,xmm1
+ 944 0d69 F2450F5C 	  subsd xmm8,xmm9
+ 944      C1
+ 945 0d6e F2450F5C 	  subsd xmm8,QWORD PTR [r12]
+ 945      0424
+ 946 0d74 F20F5CC1 	  subsd	xmm0, xmm1
+ 947              	# --- subss
+ 948 0d78 F30F5CC1 	  subss xmm0,xmm1
+ 949 0d7c F3450F5C 	  subss xmm8,xmm9
+ 949      C1
+ 950 0d81 F3450F5C 	  subss xmm8,DWORD PTR [r12]
+ 950      0424
+ 951              	# --- syscall
+ 952 0d87 0F05     	  syscall
+ 953              	# --- test
+ 954 0d89 84C8     	  test al,cl
+ 955 0d8b 418400   	  test BYTE PTR [r8],al
+ 956 0d8e A807     	  test al,7
+ 957 0d90 6685C8   	  test ax,cx
+ 958 0d93 66418500 	  test WORD PTR [r8],ax
+ 959 0d97 66A90700 	  test ax,7
+ 960 0d9b 85C8     	  test eax,ecx
+ 961 0d9d 418500   	  test DWORD PTR [r8],eax
+ 962 0da0 A9070000 	  test eax,7
+ 962      00
+ 963 0da5 4885C8   	  test rax,rcx
+ 964 0da8 498500   	  test QWORD PTR [r8],rax
+ 965 0dab 48A90700 	  test rax,7
+ 965      0000
+ 966 0db1 49F7C001 	  test r8,1
+ 966      000000
+ 967 0db8 48A90000 	  test rax,-2147483648
+ 967      0080
+ 968 0dbe 48A9FFFF 	  test rax,2147483647
+ 968      FF7F
+ 969 0dc4 48A90100 	  test rax,1
+ 969      0000
+ 970 0dca 48F7C301 	  test rbx,1
+ 970      000000
+ 971 0dd1 4885C0   	  test	rax, rax
+ 972              	# --- ucomisd
+ 973 0dd4 660F2EC1 	  ucomisd xmm0,xmm1
+ 974 0dd8 66450F2E 	  ucomisd xmm8,xmm9
+ 974      C1
+ 975 0ddd 66450F2E 	  ucomisd xmm8,QWORD PTR [r12]
+ 975      0424
+ 976              	# --- ucomiss
+ 977 0de3 0F2EC1   	  ucomiss xmm0,xmm1
+ 978 0de6 450F2EC1 	  ucomiss xmm8,xmm9
+ 979 0dea 450F2E04 	  ucomiss xmm8,DWORD PTR [r12]
+ 979      24
+ 980              	# --- ud2
+ 981 0def 0F0B     	  ud2
+ 982              	# --- xor
+ 983 0df1 4D31C8   	  xor r8,r9
+ 984 0df4 31C0     	  xor eax,eax
+ 985 0df6 30C8     	  xor al,cl
+ 986 0df8 413200   	  xor al,BYTE PTR [r8]
+ 987 0dfb 413000   	  xor BYTE PTR [r8],al
+ 988 0dfe 3407     	  xor al,7
+ 989 0e00 6631C8   	  xor ax,cx
+ 990 0e03 66413300 	  xor ax,WORD PTR [r8]
+ 991 0e07 66413100 	  xor WORD PTR [r8],ax
+ 992 0e0b 6683F007 	  xor ax,7
+ 993 0e0f 31C8     	  xor eax,ecx
+ 994 0e11 413300   	  xor eax,DWORD PTR [r8]
+ 995 0e14 413100   	  xor DWORD PTR [r8],eax
+ 996 0e17 83F007   	  xor eax,7
+ 997 0e1a 4831C8   	  xor rax,rcx
+ 998 0e1d 493300   	  xor rax,QWORD PTR [r8]
+ 999 0e20 493100   	  xor QWORD PTR [r8],rax
+ 1000 0e23 4883F007 	  xor rax,7
+ 1001 0e27 31FF     	  xor edi,edi
+ 1002 0e29 483345F0 	  xor	rax, QWORD PTR [rbp-16]
+ 1003 0e2d 4831D0   	  xor	rax, rdx
+ 1004              	# --- xorpd
+ 1005 0e30 660F5705 	  xorpd xmm0,XMMWORD PTR [rip+data+0]
+ 1005      00000000 
+ 1006 0e38 660F5705 	  xorpd xmm0,XMMWORD PTR [rip+data+1]
+ 1006      00000000 
+ 1007 0e40 660F57C1 	  xorpd xmm0,xmm1
+ 1008 0e44 66450F57 	  xorpd xmm8,xmm9
+ 1008      C1
+ 1009 0e49 66450F57 	  xorpd xmm8,XMMWORD PTR [r12]
+ 1009      0424
+ 1010              	# --- xorps
+ 1011 0e4f 0F570500 	  xorps xmm0,XMMWORD PTR [rip+data+0]
+ 1011      000000
+ 1012 0e56 0F570500 	  xorps xmm0,XMMWORD PTR [rip+data+1]
+ 1012      000000
+ 1013 0e5d 0F57C1   	  xorps xmm0,xmm1
+ 1014 0e60 450F57C1 	  xorps xmm8,xmm9
+ 1015 0e64 450F5704 	  xorps xmm8,XMMWORD PTR [r12]
+ 1015      24
+ 1016              	
+ 1017              	#============================================================
+ 1018              	# 섹션 .data
+ 1019              	#============================================================
+ 1020              	.data
+ 1021 0000 02       	  .byte 2
+ 1022 0001 0406FC   	  .byte 8-3-1,8-(3-1),-(3+1)
+ 1023 0004 2A2A2A2A 	  .byte 42,0x2a,052,0b101010
+ 1024 0008 11       	  .byte 17
+ 1025 0009 007F80FF 	  .byte 0,127,128,255,-1,-128
+ 1025      FF80
+ 1026 000f 33       	  .byte 51
+ 1027 0010 41       	  .byte 65
+ 1028 0011 00       	  .byte 0
+ 1029 0012 00000000 	  .p2align 4,0
+ 1029      00000000 
+ 1029      00000000 
+ 1029      0000
+ 1030              	  .p2align 0
+ 1031              	  .p2align 3,,6
+ 1032              	  .p2align 3,,0
+ 1033 0020 412342   	  .ascii "A#B" # tail
+ 1034 0023 410042   	  .ascii "A\0B"
+ 1035 0026 00000000 	  .quad ext+4
+ 1035      00000000 
+ 1036 002e 07000000 	  .quad 7
+ 1036      00000000 
+ 1037 0036 FFFFFFFF 	  .quad -1,0x0123456789abcdef
+ 1037      FFFFFFFF 
+ 1037      EFCDAB89 
+ 1037      67452301 
+ 1038 0046 00000000 	  .quad "name"
+ 1038      00000000 
+ 1039 004e 00000000 	  .quad external+8
+ 1039      00000000 
+ 1040 0056 00000000 	  .quad external-.
+ 1040      00000000 
+ 1041 005e 00000000 	  .quad alias,shifted
+ 1041      00000000 
+ 1041      00000000 
+ 1041      00000000 
+ 1042 006e 00000000 	  .quad 0x3ff8000000000000
+ 1042      0000F83F 
+ 1043 0076 00000000 	  .quad 0xc000000000000000,0
+ 1043      000000C0 
+ 1043      00000000 
+ 1043      00000000 
+ 1044 0086 00000000 	  .quad missing
+ 1044      00000000 
+ 1045 008e EFCDAB89 	  .quad 0x0123456789abcdef,-1
+ 1045      67452301 
+ 1045      FFFFFFFF 
+ 1045      FFFFFFFF 
+ 1046 009e 00000000 	  .quad target-.
+ 1046      00000000 
+ 1047 00a6 00000000 	  .quad ext-.
+ 1047      00000000 
+ 1048 00ae 00000000 	  .quad ext-.-8
+ 1048      00000000 
+ 1049 00b6 00000000 	  .quad ext+8
+ 1049      00000000 
+ 1050 00be 00000000 	  .quad .Lbegin
+ 1050      00000000 
+ 1051 00c6 00000000 	  .quad	.LC0
+ 1051      00000000 
+ 1052 00ce 0000803F 	  .float 1.0,0.1,-0.0
+ 1052      CDCCCC3D 
+ 1052      00000080 
+ 1053 00da 01000000 	  .float 1e-45
+ 1054 00de 0000C03F 	  .float 1.5,-2.0,0.0
+ 1054      000000C0 
+ 1054      00000000 
+ 1055 00ea 0000803F 	  .float 1.000000059604644775390625
+ 1056 00ee 0000803F 	  .float 1.000000059604644775390626
+ 1057 00f2 00000080 	  .float -0.0
+ 1058 00f6 00000000 	  .double 1.0,0.1
+ 1058      0000F03F 
+ 1058      9A999999 
+ 1058      9999B93F 
+ 1059 0106 00000000 	  .double 1.5,-2.0,0.0
+ 1059      0000F83F 
+ 1059      00000000 
+ 1059      000000C0 
+ 1059      00000000 
+ 1060 011e 00000000 	  .double 1.00000000000000011102230246251565404236316680908203125
+ 1060      0000F03F 
+ 1061 0126 00000000 	  .long external-.
+ 1062 012a 78563412 	  .long 0x12345678,-2147483648
+ 1062      00000080 
+ 1063 0132 FFFFFFFF 	  .long 4294967295
+ 1064 0136 00000000 	  .long target-.
+ 1065 013a 00000000 	  .long ext-.
+ 1066 013e 00000000 	  .long ext-.-4
+ 1067 0142 00000000 	  .long ext+4
+ 1068 0146 78563412 	  .long 0x12345678
+ 1069 014a 00000000 	  .long ext
+ 1070 014e 07000000 	  .long	7
+ 1071              	  .align 0
+ 1072 0152 BBBBBBBB 	  .align 8,0xbb
+ 1072      BBBB
+ 1073              	  .align 4
+ 1074              	  .align 8
+ 1075              	  .balign 0
+ 1076              	  .balign 8
+ 1077 0158 34120080 	  .short 0x1234,-32768,65535
+ 1077      FFFF
+ 1078 015e 41004200 	  .string "A\0B",""
+ 1078      00
+ 1079 0163 FEFF3412 	  .value -2,0x1234
+ 1080 0167 414141   	  .zero 3,0x41
+ 1081 016a 000000   	  .zero 3
+ 1082              	
+ 1083              	#============================================================
+ 1084              	# 섹션 .bss
+ 1085              	#============================================================
+ 1086              	.bss
+ 1087 0000 00       	  .zero 1
+ 1088 0001 00000000 	  .zero 4
+ 1089 0005 00000000 	  .zero 8
+ 1089      00000000 
+ 1090 000d 00000000 	  .zero 16
+ 1090      00000000 
+ 1090      00000000 
+ 1090      00000000 
+ 1091 001d 00000000 	  .zero	4
+ 1092 0021 00000000 	  .balign 16
+ 1092      00000000 
+ 1092      00000000 
+ 1092      000000
+ 1093              	
+ 1094              	#============================================================
+ 1095              	# 섹션 .section .tdata
+ 1096              	#============================================================
+ 1097              	.section .tdata
+ 1098              	  .balign 4
+ 1099              	
+ 1100              	#============================================================
+ 1101              	# 섹션 .section .preinit_array
+ 1102              	#============================================================
+ 1103              	.section .preinit_array
+ 1104 0000 00000000 	  .quad f
+ 1104      00000000 
+ 1105 0008 00000000 	  .quad init
+ 1105      00000000 
+ 1106              	
+ 1107              	#============================================================
+ 1108              	# 섹션 .section .rodata.str1.1
+ 1109              	#============================================================
+ 1110              	.section .rodata.str1.1
+ 1111 0000 6A636300 	  .string "jcc"
+ 1112              	
+ 1113              	#============================================================
+ 1114              	# 섹션 .section .custom
+ 1115              	#============================================================
+ 1116              	.section .custom
+ 1117 0000 42       	  .byte 66
+ 1118 0001 43       	  .byte 67
+ 1119 0002 5A       	  .byte 0x5a
+ 1120              	
+ 1121              	#============================================================
+ 1122              	# 섹션 .section .rodata
+ 1123              	#============================================================
+ 1124              	.section .rodata
+ 1125 0000 4F4B00   	  .asciz "OK"
+ 1126 0003 6A636300 	  .string	"jcc"
+ 1127 0007 00000000 	  .long	0
+ 1128 000b 0000E043 	  .long	1138753536
+ 1129              	
+ 1130              	#============================================================
+ 1131              	# 섹션 .section .rodata.cst8
+ 1132              	#============================================================
+ 1133              	.section .rodata.cst8
+ 1134 0000 2A000000 	  .quad 42
+ 1134      00000000 
+ 1135              	
+ 1136              	#============================================================
+ 1137              	# 섹션 .section .fini_array
+ 1138              	#============================================================
+ 1139              	.section .fini_array
+ 1140 0000 00000000 	  .quad fini
+ 1140      00000000 
+ 1141              	
+ 1142              	#============================================================
+ 1143              	# 섹션 .section .data
+ 1144              	#============================================================
+ 1145              	.section .data
+ 1146 016d 00000000 	  .quad ext
+ 1146      00000000 
+ 1147              	
+ 1148              	#============================================================
+ 1149              	# 이름·심벌 지시자, 이름 차이, 바깥 이름 재배치 (손으로 쓴 부분)
+ 1150              	#============================================================
+ 1151              	.file "all.s"
+ 1152              	.ident "jcc-as all.s"
+ 1153              	.text
+ 1154              	.globl sym_func
+ 1155              	.type sym_func, @function
+ 1156              	sym_func:
+ 1157 0e69 B8010000 	  mov eax, 1
+ 1157      00
+ 1158 0e6e C3       	  ret
+ 1159              	.size sym_func, .-sym_func
+ 1160              	.local sym_local
+ 1161              	sym_local:
+ 1162 0e6f 90       	  nop
+ 1163              	.weak sym_weak
+ 1164              	sym_weak:
+ 1165 0e70 C3       	  ret
+ 1166              	.globl sym_hidden
+ 1167              	.hidden sym_hidden
+ 1168 0e71 C3       	sym_hidden: ret
+ 1169              	.globl sym_prot
+ 1170              	.protected sym_prot
+ 1171 0e72 C3       	sym_prot: ret
+ 1172              	.globl sym_int
+ 1173              	.internal sym_int
+ 1174 0e73 C3       	sym_int: ret
+ 1175              	.set CONST_EIGHT, 8
+ 1176 0e74 B8080000 	  mov eax, CONST_EIGHT
+ 1176      00
+ 1177 0e79 E8000000 	  call sym_func
+ 1177      00
+ 1178 0e7e EBEF     	  jmp sym_local
+ 1179              	.Lbegin:
+ 1180 0e80 90       	  nop
+ 1181 0e81 90       	  nop
+ 1182              	.Lend:
+ 1183              	.data
+ 1184              	.globl sym_data
+ 1185              	.type sym_data, @object
+ 1186              	.size sym_data, 8
+ 1187              	sym_data:
+ 1188 0175 00000000 	  .quad 0
+ 1188      00000000 
+ 1189 017d 2A       	  .byte 42
+ 1190 017e 22       	  .byte 34
+ 1191 017f 02000000 	  .long .Lend-.Lbegin
+ 1192 0183 00000000 	  .quad sym_func
+ 1192      00000000 
+ 1193 018b 00000000 	  .quad sym_data+8
+ 1193      00000000 
+ 1194 0193 00000000 	  .long ext32+4
+ 1195 0197 00000000 	  .quad ext64
+ 1195      00000000 
+ 1196              	.comm sym_common, 16, 8
+ 1197              	
+ 1198              	.section .note.GNU-stack,"",@progbits

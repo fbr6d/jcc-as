@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:2: Error: junk at end of line, first unrecognized character is `2'

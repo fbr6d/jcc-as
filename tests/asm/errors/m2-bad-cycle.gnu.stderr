@@ -1,0 +1,3 @@
+input.s: Assembler messages:
+input.s: Error: symbol definition loop encountered at `a'
+input.s: Error: can't resolve value for symbol `b'

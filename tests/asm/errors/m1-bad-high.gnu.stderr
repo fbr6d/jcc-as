@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: can't encode register 'ah' in an instruction requiring REX/REX2 prefix

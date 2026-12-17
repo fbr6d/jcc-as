@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:1: Error: unrecognized symbol type "invalid"

@@ -1,0 +1,2 @@
+input.s: Assembler messages:
+input.s:3: Error: `[rcx+rdx*3]' is not a valid base/index expression
