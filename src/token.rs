@@ -162,39 +162,6 @@ impl Tokenizer {
         self.peek("_") || self.peek(".") || self.peek("$") || chr.is_ascii_alphanumeric()
     }
 
-    fn is_mnemonic(&self) -> bool {
-        let mut candidate = Vec::new();
-        for mnemonic in MNEMONICS {
-            if self.peek(mnemonic) {
-                candidate.push(mnemonic);
-            }
-        }
-
-        !candidate.is_empty()
-    }
-
-    fn is_register(&self) -> bool {
-        let mut candidate = Vec::new();
-        for register in REGISTERS {
-            if self.peek(register) {
-                candidate.push(register);
-            }
-        }
-
-        !candidate.is_empty()
-    }
-
-    fn is_directive(&self) -> bool {
-        let mut candidate = Vec::new();
-        for directive in DIRECTIVES {
-            if self.peek(directive) {
-                candidate.push(directive);
-            }
-        }
-
-        !candidate.is_empty()
-    }
-
     fn is_num_literal(&self) -> bool {
         let chr = self.content[self.index];
         chr.is_ascii_digit()
@@ -273,75 +240,6 @@ impl Tokenizer {
             .collect()
     }
 
-    fn consume_mnemonic(&mut self) -> (usize, Mnemonic) {
-        let mut candidate = Vec::new();
-        for mnemonic in MNEMONICS {
-            if self.peek(mnemonic) {
-                candidate.push(mnemonic);
-            }
-        }
-        let one = candidate
-            .iter()
-            .max_by_key(|c| c.len())
-            .unwrap();
-
-        self.index += one.len();
-
-        (one.len(), Mnemonic::from_str(one).unwrap())
-    }
-
-    fn consume_register(&mut self) -> (usize, Register) {
-        let mut candidate = Vec::new();
-        for register in REGISTERS {
-            if self.peek(register) {
-                candidate.push(register);
-            }
-        }
-        let one = candidate
-            .iter()
-            .max_by_key(|c| c.len())
-            .unwrap();
-
-        self.index += one.len();
-
-        if *one == "st(0)" {
-            (one.len(), Register::St0)
-        } else if *one == "st(1)" {
-            (one.len(), Register::St1)
-        } else if *one == "st(2)" {
-            (one.len(), Register::St2)
-        } else if *one == "st(3)" {
-            (one.len(), Register::St3)
-        } else if *one == "st(4)" {
-            (one.len(), Register::St4)
-        } else if *one == "st(5)" {
-            (one.len(), Register::St5)
-        } else if *one == "st(6)" {
-            (one.len(), Register::St6)
-        } else if *one == "st(7)" {
-            (one.len(), Register::St7)
-        } else {
-            (one.len(), Register::from_str(one).unwrap())
-        }
-    }
-
-    fn consume_directive(&mut self) -> (usize, Directive) {
-        let mut candidate = Vec::new();
-        for directive in DIRECTIVES {
-            if self.peek(directive) {
-                candidate.push(directive);
-            }
-        }
-        let one = candidate
-            .iter()
-            .max_by_key(|c| c.len())
-            .unwrap();
-
-        self.index += one.len();
-
-        (one.len(), Directive::from_str(&one[1..]).unwrap())
-    }
-
     fn consume_quote(&mut self) -> String {
         let start = self.index;
         while self.index < self.content.len() {
@@ -397,206 +295,7 @@ impl Tokenizer {
                 });
                 self.index += len;
                 self.col += len;
-            } else if self.peek("noprefix") {
-                let len = "noprefix".len();
-                out.push(Token {
-                    t_type: TokenType::Noprefix,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("rep") {
-                let len = "rep".len();
-                out.push(Token {
-                    t_type: TokenType::Rep,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("movsb") {
-                let len = "movsb".len();
-                out.push(Token {
-                    t_type: TokenType::Movsb,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("OFFSET") {
-                let len = "OFFSET".len();
-                out.push(Token {
-                    t_type: TokenType::Offset,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("FLAT") {
-                let len = "FLAT".len();
-                out.push(Token {
-                    t_type: TokenType::Flat,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("BYTE") {
-                let len = "BYTE".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::Byte),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("WORD") {
-                let len = "WORD".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::Word),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("DWORD") {
-                let len = "DWORD".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::Dword),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("QWORD") {
-                let len = "QWORD".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::Qword),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("XMMWORD") {
-                let len = "XMMWORD".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::XmmWord),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("TBYTE") {
-                let len = "TBYTE".len();
-                out.push(Token {
-                    t_type: TokenType::Size(Size::TByte),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("PTR") {
-                let len = "PTR".len();
-                out.push(Token {
-                    t_type: TokenType::Ptr,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("PLT") {
-                let len = "PLT".len();
-                out.push(Token {
-                    t_type: TokenType::Plt,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("GOTPCREL") {
-                let len = "GOTPCREL".len();
-                out.push(Token {
-                    t_type: TokenType::Gotpcrel,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("tpoff") {
-                let len = "tpoff".len();
-                out.push(Token {
-                    t_type: TokenType::Tpoff,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("gottpoff") {
-                let len = "gottpoff".len();
-                out.push(Token {
-                    t_type: TokenType::Gottpoff,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            } else if self.peek("fs") {
-                let len = "fs".len();
-                out.push(Token {
-                    t_type: TokenType::Fs,
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.index += len;
-                self.col += len;
-            }
-            // else if self.is_register() {
-            //     let (len, reg) = self.consume_register();
-            //     out.push(Token {
-            //         t_type: TokenType::Register(reg),
-            //         line: self.line,
-            //         col: self.col,
-            //         len,
-            //     });
-            //     self.col += len;
-            // } else if self.is_mnemonic() {
-            //     let (len, mne) = self.consume_mnemonic();
-            //     out.push(Token {
-            //         t_type: TokenType::Mnemonic(mne),
-            //         line: self.line,
-            //         col: self.col,
-            //         len,
-            //     });
-            //     self.col += len;
-            // } else if self.is_directive() {
-            //     let (len, dir) = self.consume_directive();
-            //     out.push(Token {
-            //         t_type: TokenType::Directive(dir),
-            //         line: self.line,
-            //         col: self.col,
-            //         len,
-            //     });
-            //     self.col += len;
-            // }
-            else if self.is_punct() {
+            } else if self.is_punct() {
                 let punc = self.consume_once();
                 let t_type = match punc {
                     ',' => TokenType::Comma,
@@ -654,6 +353,125 @@ impl Tokenizer {
                     };
                     out.push(Token {
                         t_type: TokenType::Register(r),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "noprefix" {
+                    out.push(Token {
+                        t_type: TokenType::Noprefix,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "rep" {
+                    out.push(Token {
+                        t_type: TokenType::Rep,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "movsb" {
+                    out.push(Token {
+                        t_type: TokenType::Movsb,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "OFFSET" {
+                    out.push(Token {
+                        t_type: TokenType::Offset,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "FLAT" {
+                    out.push(Token {
+                        t_type: TokenType::Flat,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "BYTE" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::Byte),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "WORD" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::Word),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "DWORD" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::Dword),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "QWORD" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::Qword),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "XMMWORD" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::XmmWord),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "TBYTE" {
+                    out.push(Token {
+                        t_type: TokenType::Size(Size::TByte),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "PTR" {
+                    out.push(Token {
+                        t_type: TokenType::Ptr,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "PLT" {
+                    out.push(Token {
+                        t_type: TokenType::Plt,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "GOTPCREL" {
+                    out.push(Token {
+                        t_type: TokenType::Gotpcrel,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "tpoff" {
+                    out.push(Token {
+                        t_type: TokenType::Tpoff,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "gottpoff" {
+                    out.push(Token {
+                        t_type: TokenType::Gottpoff,
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if name == "fs" {
+                    out.push(Token {
+                        t_type: TokenType::Fs,
                         line: self.line,
                         col: self.col,
                         len,
