@@ -240,14 +240,15 @@ impl Tokenizer {
     }
 
     fn consume_line_end(&mut self) -> usize {
-        let mut count = 0;
         self.line += 1;
         self.col = 1;
-        while self.index < self.content.len() && self.is_line_end() {
+        if self.peek("\r\n") {
+            self.index += 2;
+            2
+        } else {
             self.index += 1;
-            count += 1;
+            1
         }
-        count
     }
 
     fn consume_name(&mut self) -> String {
@@ -361,13 +362,13 @@ impl Tokenizer {
         while self.index < self.content.len() {
             // println!("{}:{}", self.line, self.col);
 
-            // if self.col == 1 && self.peek("#") {
-            //     while !self.is_line_end() {
-            //         self.index += 1
-            //     }
-            //     self.consume_line_end();
-            //     continue;
-            // }
+            if self.col == 1 && self.peek("#") {
+                while !self.is_line_end() {
+                    self.index += 1
+                }
+                self.consume_line_end();
+                continue;
+            }
 
             if self.is_whitespace() {
                 let len = self.consume_whitespace();
@@ -382,11 +383,10 @@ impl Tokenizer {
                 let len = self.consume_line_end();
                 out.push(Token {
                     t_type: TokenType::LineEnd,
-                    line: self.line,
+                    line: self.line - 1,
                     col: self.col,
                     len,
                 });
-                self.col += len;
             } else if self.peek(".intel_syntax") {
                 let len = ".intel_syntax".len();
                 out.push(Token {
@@ -567,34 +567,36 @@ impl Tokenizer {
                 });
                 self.index += len;
                 self.col += len;
-            } else if self.is_register() {
-                let (len, reg) = self.consume_register();
-                out.push(Token {
-                    t_type: TokenType::Register(reg),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.col += len;
-            } else if self.is_mnemonic() {
-                let (len, mne) = self.consume_mnemonic();
-                out.push(Token {
-                    t_type: TokenType::Mnemonic(mne),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.col += len;
-            } else if self.is_directive() {
-                let (len, dir) = self.consume_directive();
-                out.push(Token {
-                    t_type: TokenType::Directive(dir),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
-                self.col += len;
-            } else if self.is_punct() {
+            }
+            // else if self.is_register() {
+            //     let (len, reg) = self.consume_register();
+            //     out.push(Token {
+            //         t_type: TokenType::Register(reg),
+            //         line: self.line,
+            //         col: self.col,
+            //         len,
+            //     });
+            //     self.col += len;
+            // } else if self.is_mnemonic() {
+            //     let (len, mne) = self.consume_mnemonic();
+            //     out.push(Token {
+            //         t_type: TokenType::Mnemonic(mne),
+            //         line: self.line,
+            //         col: self.col,
+            //         len,
+            //     });
+            //     self.col += len;
+            // } else if self.is_directive() {
+            //     let (len, dir) = self.consume_directive();
+            //     out.push(Token {
+            //         t_type: TokenType::Directive(dir),
+            //         line: self.line,
+            //         col: self.col,
+            //         len,
+            //     });
+            //     self.col += len;
+            // }
+            else if self.is_punct() {
                 let punc = self.consume_once();
                 let t_type = match punc {
                     ',' => TokenType::Comma,
@@ -621,12 +623,49 @@ impl Tokenizer {
             } else if self.is_name_start() {
                 let name = self.consume_name();
                 let len = name.len();
-                out.push(Token {
-                    t_type: TokenType::Name(name),
-                    line: self.line,
-                    col: self.col,
-                    len,
-                });
+
+                if DIRECTIVES.contains(&&name[..]) {
+                    let d = Directive::from_str(&name[1..]).unwrap();
+                    out.push(Token {
+                        t_type: TokenType::Directive(d),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if MNEMONICS.contains(&&name[..]) {
+                    let m = Mnemonic::from_str(&name[..]).unwrap();
+                    out.push(Token {
+                        t_type: TokenType::Mnemonic(m),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else if REGISTERS.contains(&&name[..]) {
+                    let r = match name {
+                        n if n == "st(0)" => Register::St0,
+                        n if n == "st(1)" => Register::St1,
+                        n if n == "st(2)" => Register::St2,
+                        n if n == "st(3)" => Register::St3,
+                        n if n == "st(4)" => Register::St4,
+                        n if n == "st(5)" => Register::St5,
+                        n if n == "st(6)" => Register::St6,
+                        n if n == "st(7)" => Register::St7,
+                        n => Register::from_str(&n[..]).unwrap(),
+                    };
+                    out.push(Token {
+                        t_type: TokenType::Register(r),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                } else {
+                    out.push(Token {
+                        t_type: TokenType::Name(name),
+                        line: self.line,
+                        col: self.col,
+                        len,
+                    });
+                }
                 self.col += len;
             } else if self.is_num_literal() {
                 let int = self.consume_int();
