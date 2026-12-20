@@ -67,6 +67,9 @@ pub struct AddressExpr {}
 pub struct Address {}
 
 #[derive(Debug, PartialEq)]
+pub struct Expr {}
+
+#[derive(Debug, PartialEq)]
 pub enum Mode {
     Label,
     Instruction,
