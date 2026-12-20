@@ -1,0 +1,99 @@
+IntelSyntax
+WhiteSpace
+Noprefix
+LineEnd
+LineEnd
+Quote("\"quoted.name\"")
+Colon
+LineEnd
+WhiteSpace
+Mnemonic(Ret)
+WhiteSpace
+Hash
+WhiteSpace
+Unknown('따')
+Unknown('옴')
+Unknown('표')
+WhiteSpace
+Unknown('이')
+Unknown('름')
+WhiteSpace
+Unknown('라')
+Unknown('벨')
+LineEnd
+LineEnd
+Mnemonic(Call)
+WhiteSpace
+Quote("\"quoted.name\"")
+LineEnd
+LineEnd
+Directive(Ascii)
+WhiteSpace
+Quote("\"A#B\"")
+Comma
+WhiteSpace
+Quote("\"tab\\there\"")
+WhiteSpace
+Hash
+WhiteSpace
+Unknown('따')
+Unknown('옴')
+Unknown('표')
+WhiteSpace
+Unknown('안')
+Unknown('의')
+WhiteSpace
+Hash
+Unknown('은')
+WhiteSpace
+Unknown('주')
+Unknown('석')
+Unknown('이')
+WhiteSpace
+Unknown('아')
+Unknown('님')
+LineEnd
+LineEnd
+Directive(Asciz)
+WhiteSpace
+Quote("\"say \\\"hi\\\"\\n\"")
+Comma
+WhiteSpace
+Quote("\"back\\\\slash\"")
+Comma
+WhiteSpace
+Quote("\"\\101\\0\"")
+LineEnd
+LineEnd
+Rep
+WhiteSpace
+Mnemonic(Movsb)
+LineEnd
+[
+    Line {
+        lable: None,
+        statement: Some(
+            Directive(
+                IntelSyntax,
+            ),
+        ),
+    },
+    Line {
+        lable: Some(
+            [
+                Label {
+                    symbol: "\"quoted.name\"",
+                },
+            ],
+        ),
+        statement: None,
+    },
+    Line {
+        lable: Some(
+            [],
+        ),
+        statement: Some(
+            Rep,
+        ),
+    },
+]

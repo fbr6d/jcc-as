@@ -3,15 +3,15 @@ use strum::{EnumString, VariantNames};
 
 use crate::consts::*;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Token {
     pub t_type: TokenType,
-    line: usize,
-    col: usize,
-    len: usize,
+    pub line: usize,
+    pub col: usize,
+    pub len: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Clone)]
 pub enum TokenType {
     IntelSyntax,
     Noprefix,
@@ -20,7 +20,6 @@ pub enum TokenType {
 
     Mnemonic(Mnemonic), // mov, movabs ...
     Rep,                // rep
-    Movsb,              // movsb
 
     Directive(Directive), // .text, .data ...
 
@@ -63,14 +62,14 @@ pub enum TokenType {
     Unknown(char),
 }
 
-#[derive(Debug, PartialEq, EnumString, VariantNames)]
+#[derive(Debug, PartialEq, EnumString, VariantNames, Clone)]
 #[strum(ascii_case_insensitive)]
 #[rustfmt::skip]
 pub enum Register {
     Rax, Rcx, Rdx, Rbx, Rsp, Rbp, Rsi, Rdi, Eax, Ecx, Edx, Ebx, Esp, Ebp, Esi, Edi, Ax, Cx, Dx, Bx, Sp, Bp, Si, Di, Al, Cl, Dl, Bl, Ah, Ch, Dh, Bh, Spl, Bpl, Sil, Dil, R8, R8d, R8w, R8b, R9, R9d, R9w, R9b, R10, R10d, R10w, R10b, R11, R11d, R11w, R11b, R12, R12d, R12w, R12b, R13, R13d, R13w, R13b, R14, R14d, R14w, R14b, R15, R15d, R15w, R15b, Xmm0, Xmm1, Xmm2, Xmm3, Xmm4, Xmm5, Xmm6, Xmm7, Xmm8, Xmm9, Xmm10, Xmm11, Xmm12, Xmm13, Xmm14, Xmm15, St, St0, St1, St2, St3, St4, St5, St6, St7, 
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Clone)]
 #[rustfmt::skip]
 pub enum Size {
     Byte,
@@ -81,14 +80,14 @@ pub enum Size {
     TByte
 }
 
-#[derive(Debug, PartialEq, EnumString, VariantNames)]
+#[derive(Debug, PartialEq, EnumString, VariantNames, Clone)]
 #[strum(ascii_case_insensitive)]
 #[rustfmt::skip]
 pub enum Directive {
     Text, Data, Bss, Byte, Short, Value, Long, Quad, Zero, Globl, Local, Weak, Hidden, Protected, Internal, Ascii, Asciz, String, File, Ident, Float, Double, P2align, Balign, Align, IntelSyntax, Section, Type, Size, Set, Comm,
 }
 
-#[derive(Debug, PartialEq, EnumString, VariantNames)]
+#[derive(Debug, PartialEq, EnumString, VariantNames ,Clone)]
 #[strum(ascii_case_insensitive)]
 #[rustfmt::skip]
 pub enum Mnemonic {
@@ -367,13 +366,6 @@ impl Tokenizer {
                 } else if name == "rep" {
                     out.push(Token {
                         t_type: TokenType::Rep,
-                        line: self.line,
-                        col: self.col,
-                        len,
-                    });
-                } else if name == "movsb" {
-                    out.push(Token {
-                        t_type: TokenType::Movsb,
                         line: self.line,
                         col: self.col,
                         len,
