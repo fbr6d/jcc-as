@@ -1,29 +1,44 @@
 use crate::error;
+use crate::token::TokenType::Plt;
 use crate::token::*;
 use std::collections::VecDeque;
 
 #[derive(Debug, PartialEq)]
 pub struct Line {
-    pub label: Vec<ParsedLabel>,
-    pub statement: Option<Statement>,
+    pub label: Vec<Label>,
+    pub statement: Statement,
 }
 
 #[derive(Debug, PartialEq)]
-pub struct ParsedLabel {
+pub struct Label {
     pub symbol: String,
 }
 
 #[derive(Debug, PartialEq)]
-pub enum Statement {
-    Instruction(Instruction),
-    Directive(Directive),
-    Rep,
+pub enum Completed<T> {
+    Complete(T),
+    InCompl(T),
 }
 
 #[derive(Debug, PartialEq)]
-pub struct Instruction {
+pub enum Statement {
+    Instruction(InstructionStatement),
+    Directive(DirectiveStatement),
+    Rep,
+    None,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct InstructionStatement {
+    pub completed: bool,
     pub mnemonic: Mnemonic,
-    pub operand_list: Option<Vec<Operand>>,
+    pub operand_list: Vec<Operand>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct DirectiveStatement {
+    pub completed: bool,
+    pub directive: Directive,
 }
 
 #[derive(Debug, PartialEq)]
@@ -52,61 +67,19 @@ pub struct AddressExpr {}
 pub struct Address {}
 
 #[derive(Debug, PartialEq)]
-pub struct Expect {
-    strength: ExpectStrength,
-    e_type: ExpectType,
-    parsing: Parsing,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum ExpectStrength {
-    Strong,
-    Weak,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum ExpectType {
-    WS,
-    LE,
-
-    Comma,        // ,
-    Colon,        // :
-    At,           // @
-    Asterisk,     // *
-    Hash,         // #
-    Plus,         // +
-    Minus,        // -
-    Percent,      // %
-    BracketOpen,  // [
-    BracketClose, // ]
-    ParentOpen,   // (
-    ParentClose,  // )
-
-    Movsb,
-
-    LineStart,
-    Label,
+pub enum Mode {
     Instruction,
     Directive,
-    Comment,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum Parsing {
-    Line,
-    Label,
-    Instruction,
-    Directive,
-    Comment,
+    None,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Parser {
     pub tokens: Vec<Token>,
     pub line: Vec<Line>,
-    pub line_candidate: Line,
+    pub symbol: String,
+    pub mode: Mode,
     pub index: usize,
-    pub expect: VecDeque<Expect>,
 }
 
 impl Parser {
@@ -114,119 +87,188 @@ impl Parser {
         Self {
             tokens,
             line: Vec::new(),
+            symbol: String::new(),
+            mode: Mode::None,
             index: 0,
-            line_candidate: Line {
-                label: Vec::new(),
-                statement: None,
-            },
-            expect: VecDeque::new(),
         }
     }
 
-    pub fn peek(&self) -> Token {
-        self.tokens[self.index].clone()
-    }
-
-    pub fn consume(&mut self) -> Token {
-        let out = self.peek();
-        self.index += 1;
-        out
-    }
-
-    pub fn consume_throw(&mut self) {
-        self.index += 1;
-    }
-
-    pub fn pop_expect(&mut self) -> (ExpectStrength, ExpectType, Parsing) {
-        let Expect {
-            strength,
-            e_type,
-            parsing,
-        } = self
-            .expect
-            .pop_front()
-            .unwrap();
-        (strength, e_type, parsing)
-    }
-    pub fn push_expect(&mut self, strength: ExpectStrength, e_type: ExpectType, parsing: Parsing) {
-        self.expect.push_back(Expect {
-            strength,
-            e_type,
-            parsing,
-        });
-    }
-
-    pub fn expect(&mut self) {
-        println!("{:#?}", self.line_candidate);
-
-        match self.pop_expect() {
-            (ExpectStrength::Strong, ExpectType::LineStart, Parsing::Line) => {
-                match self.peek().t_type {
-                    // Label
-                    TokenType::Name(name) => {
-                        self.consume();
-                        self.push_expect(ExpectStrength::Strong, ExpectType::Colon, Parsing::Label);
-                        self.expect();
-                    }
-                    TokenType::Quote(quote) => {
-                        self.consume();
-                        self.push_expect(ExpectStrength::Strong, ExpectType::Colon, Parsing::Label);
-                        self.expect();
-                    }
-
-                    //Statement : Instruction
-                    TokenType::Mnemonic(mnemonic) => self.consume_throw(),
-                    TokenType::Rep => self.consume_throw(),
-
-                    //Statement : Directive
-                    TokenType::Directive(directive) => self.consume_throw(),
-                    TokenType::IntelSyntax => {
-                        self.consume();
-                        self.push_expect(
-                            ExpectStrength::Strong,
-                            ExpectType::WS,
-                            Parsing::Directive,
-                        );
-                    }
-
-                    TokenType::Hash => self.consume_throw(),
-
-                    _ => panic!(),
-                }
-            }
-            (ExpectStrength::Strong, ExpectType::Colon, Parsing::Label) => {
-                let tok = self.consume();
-                let mut symbol = String::new();
-
-                if let TokenType::Name(name) = tok.t_type {
-                    symbol = name;
-                } else if let TokenType::Quote(quote) = tok.t_type {
-                    symbol = quote;
-                }
-
-                self.line_candidate
-                    .label
-                    .push(ParsedLabel { symbol });
-                self.push_expect(ExpectStrength::Weak, ExpectType::Label, Parsing::Label);
-                self.expect();
-            }
-
-            _ => panic!(),
-        }
-    }
+    // pub fn peek(&self) -> Token {
+    //     self.tokens[self.index].clone()
+    // }
+    //
+    // pub fn consume(&mut self) -> Token {
+    //     let out = self.peek();
+    //     self.index += 1;
+    //     out
+    // }
+    //
+    // pub fn consume_throw(&mut self) {
+    //     self.index += 1;
+    // }
 
     pub fn parse(&mut self) -> Vec<Line> {
         let mut out = Vec::new();
-        let mut statement: Option<Statement> = None;
+        let mut label: Vec<Label> = Vec::new();
 
-        while self.peek().t_type == TokenType::WhiteSpace
-            || self.peek().t_type == TokenType::LineEnd
-        {
-            self.consume();
+        let mut instruction = InstructionStatement {
+            completed: false,
+            mnemonic: Mnemonic::None,
+            operand_list: Vec::new(),
+        };
+
+        let mut directive = DirectiveStatement {
+            completed: false,
+            directive: Directive::None,
+        };
+
+        for token in &self.tokens {
+            match &token.t_type {
+                TokenType::Noprefix => {
+                    if self.mode == Mode::Instruction {
+                        error(token.line, token.col, "current mode is directive");
+                    }
+                    if self.mode == Mode::Directive
+                        && !directive.completed
+                        && directive.directive == Directive::IntelSyntax
+                    {
+                        directive.completed = true;
+                    } else {
+                        error(token.line, token.col, "'.intel_syntax' is not found");
+                    }
+                }
+                TokenType::Rep => {
+                    todo!();
+                }
+                TokenType::Name(name) => {
+                    self.symbol = name.clone();
+                }
+                TokenType::Mnemonic(mne) => {
+                    todo!();
+                }
+                TokenType::Directive(dir) => {
+                    if self.mode == Mode::None {
+                        self.mode = Mode::Directive;
+                        directive.directive = dir.clone();
+                    } else {
+                        error(
+                            token.line,
+                            token.col,
+                            "statement can contain only one of instruction or directive",
+                        );
+                    }
+                }
+                TokenType::Register(reg) => {
+                    todo!();
+                }
+                TokenType::Offset => {
+                    todo!();
+                }
+                TokenType::Flat => {
+                    todo!();
+                }
+                TokenType::Num(num) => {
+                    todo!();
+                }
+                TokenType::Char(chr) => {
+                    todo!();
+                }
+                TokenType::Quote(quote) => {
+                    self.symbol = quote.clone();
+                }
+                TokenType::Size(size) => {
+                    todo!();
+                }
+                TokenType::Ptr => {
+                    todo!();
+                }
+                TokenType::Plt => {
+                    todo!();
+                }
+                TokenType::Gotpcrel => {
+                    todo!();
+                }
+                TokenType::Tpoff => {
+                    todo!();
+                }
+                TokenType::Gottpoff => {
+                    todo!();
+                }
+                TokenType::Fs => {
+                    todo!();
+                }
+                TokenType::Comma => {
+                    todo!();
+                }
+                TokenType::Colon => {
+                    todo!();
+                }
+                TokenType::At => {
+                    todo!();
+                }
+                TokenType::Asterisk => {
+                    todo!();
+                }
+                TokenType::Hash => {
+                    todo!();
+                }
+                TokenType::Plus => {
+                    todo!();
+                }
+                TokenType::Minus => {
+                    todo!();
+                }
+                TokenType::Percent => {
+                    todo!();
+                }
+                TokenType::BracketOpen => {
+                    todo!();
+                }
+                TokenType::BracketClose => {
+                    todo!();
+                }
+                TokenType::ParentOpen => {
+                    todo!();
+                }
+                TokenType::ParentClose => {
+                    todo!();
+                }
+                TokenType::LineEnd => {
+                    if self.mode == Mode::Directive {
+                        out.push(Line {
+                            label,
+                            statement: Statement::Directive(directive),
+                        });
+                    } else if self.mode == Mode::Instruction {
+                        out.push(Line {
+                            label,
+                            statement: Statement::Instruction(instruction),
+                        });
+                    }
+
+                    self.mode = Mode::None;
+                    self.symbol = String::new();
+
+                    label = Vec::new();
+                    instruction = InstructionStatement {
+                        completed: false,
+                        mnemonic: Mnemonic::None,
+                        operand_list: Vec::new(),
+                    };
+
+                    directive = DirectiveStatement {
+                        completed: false,
+                        directive: Directive::None,
+                    };
+                }
+                TokenType::WhiteSpace => {
+                    continue;
+                }
+                TokenType::Unknown(_) => {
+                    continue;
+                }
+            }
         }
-
-        self.push_expect(ExpectStrength::Strong, ExpectType::LineStart, Parsing::Line);
-        self.expect();
 
         out
     }

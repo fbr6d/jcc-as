@@ -13,7 +13,6 @@ pub struct Token {
 
 #[derive(Debug, PartialEq, Clone)]
 pub enum TokenType {
-    IntelSyntax,
     Noprefix,
 
     Name(String),
@@ -84,14 +83,14 @@ pub enum Size {
 #[strum(ascii_case_insensitive)]
 #[rustfmt::skip]
 pub enum Directive {
-    Text, Data, Bss, Byte, Short, Value, Long, Quad, Zero, Globl, Local, Weak, Hidden, Protected, Internal, Ascii, Asciz, String, File, Ident, Float, Double, P2align, Balign, Align, IntelSyntax, Section, Type, Size, Set, Comm,
+    Text, Data, Bss, Byte, Short, Value, Long, Quad, Zero, Globl, Local, Weak, Hidden, Protected, Internal, Ascii, Asciz, String, File, Ident, Float, Double, P2align, Balign, Align, IntelSyntax, Section, Type, Size, Set, Comm, None,
 }
 
 #[derive(Debug, PartialEq, EnumString, VariantNames ,Clone)]
 #[strum(ascii_case_insensitive)]
 #[rustfmt::skip]
 pub enum Mnemonic {
-    Mov, Movabs, Movzx, Movsx, Movsxd, Lea, Push, Pop, Cdqe, Cwde, Add, Sub, Adc, Sbb, Inc, Dec, Neg, Not, And, Or, Xor, Shl, Sal, Shr, Sar, Imul, Mul, Div, Idiv, Cbw, Cwd, Cqo, Cdq, Cmp, Test, Movsb, Cld, Std, Leave, Nop, Syscall, Ud2, Jmp, Call, Ret, Movss, Movsd, Movaps, Movd, Movq, Cvtsi2ss, Cvtsi2sd, Cvttss2si, Cvttsd2si, Cvtss2sd, Cvtsd2ss, Addss, Addsd, Subss, Subsd, Mulss, Mulsd, Divss, Divsd, Sqrtss, Sqrtsd, Ucomiss, Ucomisd, Comiss, Comisd, Xorps, Xorpd, Pxor, Fld, Fstp, Fild, Fistp, Fld1, Fldz, Faddp, Fsubp, Fsubrp, Fmulp, Fdivp, Fdivrp, Fucomip, Fxch, Fchs, Fnstcw, Fldcw, Jo, Jno, Jb, Jc, Jnae, Jae, Jnb, Jnc, Je, Jz, Jne, Jnz, Jbe, Jna, Ja, Jnbe, Js, Jns, Jp, Jpe, Jnp, Jpo, Jl, Jnge, Jge, Jnl, Jle, Jng, Jg, Jnle, Seto, Setno, Setb, Setc, Setnae, Setae, Setnb, Setnc, Sete, Setz, Setne, Setnz, Setbe, Setna, Seta, Setnbe, Sets, Setns, Setp, Setpe, Setnp, Setpo, Setl, Setnge, Setge, Setnl, Setle, Setng, Setg, Setnle, Cmovo, Cmovno, Cmovb, Cmovc, Cmovnae, Cmovae, Cmovnb, Cmovnc, Cmove, Cmovz, Cmovne, Cmovnz, Cmovbe, Cmovna, Cmova, Cmovnbe, Cmovs, Cmovns, Cmovp, Cmovpe, Cmovnp, Cmovpo, Cmovl, Cmovnge, Cmovge, Cmovnl, Cmovle, Cmovng, Cmovg, Cmovnle, 
+    Mov, Movabs, Movzx, Movsx, Movsxd, Lea, Push, Pop, Cdqe, Cwde, Add, Sub, Adc, Sbb, Inc, Dec, Neg, Not, And, Or, Xor, Shl, Sal, Shr, Sar, Imul, Mul, Div, Idiv, Cbw, Cwd, Cqo, Cdq, Cmp, Test, Movsb, Cld, Std, Leave, Nop, Syscall, Ud2, Jmp, Call, Ret, Movss, Movsd, Movaps, Movd, Movq, Cvtsi2ss, Cvtsi2sd, Cvttss2si, Cvttsd2si, Cvtss2sd, Cvtsd2ss, Addss, Addsd, Subss, Subsd, Mulss, Mulsd, Divss, Divsd, Sqrtss, Sqrtsd, Ucomiss, Ucomisd, Comiss, Comisd, Xorps, Xorpd, Pxor, Fld, Fstp, Fild, Fistp, Fld1, Fldz, Faddp, Fsubp, Fsubrp, Fmulp, Fdivp, Fdivrp, Fucomip, Fxch, Fchs, Fnstcw, Fldcw, Jo, Jno, Jb, Jc, Jnae, Jae, Jnb, Jnc, Je, Jz, Jne, Jnz, Jbe, Jna, Ja, Jnbe, Js, Jns, Jp, Jpe, Jnp, Jpo, Jl, Jnge, Jge, Jnl, Jle, Jng, Jg, Jnle, Seto, Setno, Setb, Setc, Setnae, Setae, Setnb, Setnc, Sete, Setz, Setne, Setnz, Setbe, Setna, Seta, Setnbe, Sets, Setns, Setp, Setpe, Setnp, Setpo, Setl, Setnge, Setge, Setnl, Setle, Setng, Setg, Setnle, Cmovo, Cmovno, Cmovb, Cmovc, Cmovnae, Cmovae, Cmovnb, Cmovnc, Cmove, Cmovz, Cmovne, Cmovnz, Cmovbe, Cmovna, Cmova, Cmovnbe, Cmovs, Cmovns, Cmovp, Cmovpe, Cmovnp, Cmovpo, Cmovl, Cmovnge, Cmovge, Cmovnl, Cmovle, Cmovng, Cmovg, Cmovnle, None,
 }
 
 pub struct Tokenizer {
@@ -287,7 +286,7 @@ impl Tokenizer {
             } else if self.peek(".intel_syntax") {
                 let len = ".intel_syntax".len();
                 out.push(Token {
-                    t_type: TokenType::IntelSyntax,
+                    t_type: TokenType::Directive(Directive::IntelSyntax),
                     line: self.line,
                     col: self.col,
                     len,
