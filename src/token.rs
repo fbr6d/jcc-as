@@ -254,14 +254,16 @@ impl Tokenizer {
 
     pub fn tokenize(&mut self) -> Vec<Token> {
         let mut out: Vec<Token> = Vec::new();
+        let mut comment = false;
 
         while self.index < self.content.len() {
             // println!("{}:{}", self.line, self.col);
 
-            if self.col == 1 && self.peek("#") {
+            if self.col == 1 && self.peek("#") || comment {
                 while !self.is_line_end() {
                     self.index += 1
                 }
+                comment = false;
                 self.consume_line_end();
                 continue;
             }
@@ -293,30 +295,6 @@ impl Tokenizer {
                 });
                 self.index += len;
                 self.col += len;
-            } else if self.is_punct() {
-                let punc = self.consume_once();
-                let t_type = match punc {
-                    ',' => TokenType::Comma,
-                    ':' => TokenType::Colon,
-                    '@' => TokenType::At,
-                    '*' => TokenType::Asterisk,
-                    '#' => TokenType::Hash,
-                    '+' => TokenType::Plus,
-                    '-' => TokenType::Minus,
-                    '%' => TokenType::Percent,
-                    '[' => TokenType::BracketOpen,
-                    ']' => TokenType::BracketClose,
-                    '(' => TokenType::ParentOpen,
-                    ')' => TokenType::ParentClose,
-                    c => TokenType::Unknown(c),
-                };
-                out.push(Token {
-                    t_type,
-                    line: self.line,
-                    col: self.col,
-                    len: 1,
-                });
-                self.col += 1;
             } else if self.is_name_start() {
                 let name = self.consume_name();
                 let len = name.len();
@@ -506,6 +484,33 @@ impl Tokenizer {
                     len,
                 });
                 self.col += len;
+            } else if self.is_punct() {
+                let punc = self.consume_once();
+                let t_type = match punc {
+                    ',' => TokenType::Comma,
+                    ':' => TokenType::Colon,
+                    '@' => TokenType::At,
+                    '*' => TokenType::Asterisk,
+                    '#' => {
+                        comment = true;
+                        TokenType::Hash
+                    }
+                    '+' => TokenType::Plus,
+                    '-' => TokenType::Minus,
+                    '%' => TokenType::Percent,
+                    '[' => TokenType::BracketOpen,
+                    ']' => TokenType::BracketClose,
+                    '(' => TokenType::ParentOpen,
+                    ')' => TokenType::ParentClose,
+                    c => TokenType::Unknown(c),
+                };
+                out.push(Token {
+                    t_type,
+                    line: self.line,
+                    col: self.col,
+                    len: 1,
+                });
+                self.col += 1;
             } else {
                 let chr = self.content[self.index];
                 self.index += 1;

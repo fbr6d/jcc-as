@@ -1,7 +1,5 @@
 use crate::error;
-use crate::token::TokenType::Plt;
 use crate::token::*;
-use std::collections::VecDeque;
 
 #[derive(Debug, PartialEq)]
 pub struct Line {
@@ -9,15 +7,10 @@ pub struct Line {
     pub statement: Statement,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Label {
+    pub completed: bool,
     pub symbol: String,
-}
-
-#[derive(Debug, PartialEq)]
-pub enum Completed<T> {
-    Complete(T),
-    InCompl(T),
 }
 
 #[derive(Debug, PartialEq)]
@@ -25,7 +18,6 @@ pub enum Statement {
     Instruction(InstructionStatement),
     Directive(DirectiveStatement),
     Rep,
-    None,
 }
 
 #[derive(Debug, PartialEq)]
@@ -46,11 +38,19 @@ pub enum Operand {
     Register(Register),
     Immediate(Immediate),
     Memory(Memory),
+    None,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum OperandMode {
+    Register,
+    Immediate,
+    Memory,
+    None,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Immediate {
-    pub offset_flat: bool,
     pub address_expr: AddressExpr,
 }
 
@@ -68,9 +68,19 @@ pub struct Address {}
 
 #[derive(Debug, PartialEq)]
 pub enum Mode {
+    Label,
     Instruction,
+    Rep,
     Directive,
     None,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum OffsetFlat {
+    None,
+    Offset,
+    OffsetFlat,
+    OffsetFlatColon,
 }
 
 #[derive(Debug, PartialEq)]
@@ -109,7 +119,11 @@ impl Parser {
 
     pub fn parse(&mut self) -> Vec<Line> {
         let mut out = Vec::new();
-        let mut label: Vec<Label> = Vec::new();
+        let mut label_vec: Vec<Label> = Vec::new();
+        let mut label = Label {
+            completed: false,
+            symbol: String::new(),
+        };
 
         let mut instruction = InstructionStatement {
             completed: false,
@@ -120,6 +134,15 @@ impl Parser {
         let mut directive = DirectiveStatement {
             completed: false,
             directive: Directive::None,
+        };
+
+        let mut operand_vec: Vec<Operand> = Vec::new();
+        let mut operand_mode = OperandMode::None;
+        let mut operand = Operand::None;
+
+        let mut offsetflat = OffsetFlat::None;
+        let mut immediate = Immediate {
+            address_expr: AddressExpr {},
         };
 
         for token in &self.tokens {
@@ -138,13 +161,38 @@ impl Parser {
                     }
                 }
                 TokenType::Rep => {
-                    todo!();
+                    if self.mode != Mode::None {
+                        error(token.line, token.col, "'rep' is not expected");
+                    } else {
+                        self.mode = Mode::Rep;
+                    }
                 }
                 TokenType::Name(name) => {
                     self.symbol = name.clone();
+                    if self.mode == Mode::None {
+                        if label.completed {
+                            error(token.line, token.col, "symbol already exist");
+                        } else {
+                            label.completed = false;
+                            self.mode = Mode::Label;
+                        }
+                    }
                 }
                 TokenType::Mnemonic(mne) => {
-                    todo!();
+                    if self.mode == Mode::Rep {
+                        if *mne != Mnemonic::Movsb {
+                            error(token.line, token.col, "expect 'movsb'");
+                        }
+                    } else if self.mode == Mode::None {
+                        self.mode = Mode::Instruction;
+                        instruction.mnemonic = mne.clone();
+                    } else {
+                        error(
+                            token.line,
+                            token.col,
+                            "statement can contain only one of instruction or directive",
+                        );
+                    }
                 }
                 TokenType::Directive(dir) => {
                     if self.mode == Mode::None {
@@ -159,13 +207,40 @@ impl Parser {
                     }
                 }
                 TokenType::Register(reg) => {
-                    todo!();
+                    if self.mode == Mode::Instruction {
+                        if operand_mode == OperandMode::None {
+                            operand_vec.push(Operand::Register(reg.clone()));
+                            operand_mode = OperandMode::None;
+                        } else {
+                            error(token.line, token.col, "register is not expected");
+                        }
+                    } else {
+                        error(token.line, token.col, "register is not expected");
+                    }
                 }
                 TokenType::Offset => {
-                    todo!();
+                    if self.mode == Mode::Instruction {
+                        if operand_mode == OperandMode::None && offsetflat == OffsetFlat::None {
+                            operand_mode = OperandMode::Immediate;
+                            offsetflat = OffsetFlat::Offset;
+                        } else {
+                            error(token.line, token.col, "'OFFSET' is not expected");
+                        }
+                    } else {
+                        error(token.line, token.col, "'OFFSET' is not expected");
+                    }
                 }
                 TokenType::Flat => {
-                    todo!();
+                    if self.mode == Mode::Instruction {
+                        if operand_mode == OperandMode::None && offsetflat == OffsetFlat::Offset {
+                            operand_mode = OperandMode::Immediate;
+                            offsetflat = OffsetFlat::OffsetFlat;
+                        } else {
+                            error(token.line, token.col, "'FLAT' is not expected");
+                        }
+                    } else {
+                        error(token.line, token.col, "'FLAT' is not expected");
+                    }
                 }
                 TokenType::Num(num) => {
                     todo!();
@@ -198,10 +273,23 @@ impl Parser {
                     todo!();
                 }
                 TokenType::Comma => {
-                    todo!();
+                    if self.mode == Mode::Instruction {
+                        todo!();
+                    }
                 }
                 TokenType::Colon => {
-                    todo!();
+                    if self.mode == Mode::Label {
+                        if label.symbol.is_empty() {
+                            error(token.line, token.col, "symbol is empty");
+                        } else {
+                            label_vec.push(label.clone());
+                            label.symbol = String::new();
+                            label.completed = true;
+                        }
+                    } else if self.mode == Mode::Instruction && offsetflat == OffsetFlat::OffsetFlat
+                    {
+                        offsetflat = OffsetFlat::OffsetFlatColon;
+                    }
                 }
                 TokenType::At => {
                     todo!();
@@ -210,7 +298,7 @@ impl Parser {
                     todo!();
                 }
                 TokenType::Hash => {
-                    todo!();
+                    continue;
                 }
                 TokenType::Plus => {
                     todo!();
@@ -234,22 +322,33 @@ impl Parser {
                     todo!();
                 }
                 TokenType::LineEnd => {
+                    instruction.operand_list = operand_vec;
+
                     if self.mode == Mode::Directive {
                         out.push(Line {
-                            label,
+                            label: label_vec,
                             statement: Statement::Directive(directive),
                         });
+                        println!("{:#?}", out.last().unwrap());
                     } else if self.mode == Mode::Instruction {
                         out.push(Line {
-                            label,
+                            label: label_vec,
                             statement: Statement::Instruction(instruction),
                         });
+                        println!("{:#?}", out.last().unwrap());
+                    } else if self.mode == Mode::Rep {
+                        out.push(Line {
+                            label: label_vec,
+                            statement: Statement::Rep,
+                        });
+                        println!("{:#?}", out.last().unwrap());
                     }
 
                     self.mode = Mode::None;
                     self.symbol = String::new();
 
-                    label = Vec::new();
+                    operand_vec = Vec::new();
+                    label_vec = Vec::new();
                     instruction = InstructionStatement {
                         completed: false,
                         mnemonic: Mnemonic::None,

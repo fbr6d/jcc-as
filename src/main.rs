@@ -31,5 +31,5 @@ fn main() {
     let mut parser = Parser::new(tokens);
     let lines = parser.parse();
 
-    println!("{:#?}", lines);
+    // println!("{:#?}", lines);
 }

@@ -1,4 +1,4 @@
-IntelSyntax
+Directive(IntelSyntax)
 WhiteSpace
 Noprefix
 LineEnd
@@ -10,17 +10,6 @@ WhiteSpace
 Mnemonic(Ret)
 WhiteSpace
 Hash
-WhiteSpace
-Unknown('따')
-Unknown('옴')
-Unknown('표')
-WhiteSpace
-Unknown('이')
-Unknown('름')
-WhiteSpace
-Unknown('라')
-Unknown('벨')
-LineEnd
 LineEnd
 Mnemonic(Call)
 WhiteSpace
@@ -35,24 +24,6 @@ WhiteSpace
 Quote("\"tab\\there\"")
 WhiteSpace
 Hash
-WhiteSpace
-Unknown('따')
-Unknown('옴')
-Unknown('표')
-WhiteSpace
-Unknown('안')
-Unknown('의')
-WhiteSpace
-Hash
-Unknown('은')
-WhiteSpace
-Unknown('주')
-Unknown('석')
-Unknown('이')
-WhiteSpace
-Unknown('아')
-Unknown('님')
-LineEnd
 LineEnd
 Directive(Asciz)
 WhiteSpace
@@ -69,31 +40,50 @@ Rep
 WhiteSpace
 Mnemonic(Movsb)
 LineEnd
-[
-    Line {
-        lable: None,
-        statement: Some(
-            Directive(
-                IntelSyntax,
-            ),
-        ),
-    },
-    Line {
-        lable: Some(
-            [
-                Label {
-                    symbol: "\"quoted.name\"",
-                },
-            ],
-        ),
-        statement: None,
-    },
-    Line {
-        lable: Some(
-            [],
-        ),
-        statement: Some(
-            Rep,
-        ),
-    },
-]
+Line {
+    label: [],
+    statement: Directive(
+        DirectiveStatement {
+            completed: true,
+            directive: IntelSyntax,
+        },
+    ),
+}
+Line {
+    label: [],
+    statement: Instruction(
+        InstructionStatement {
+            completed: false,
+            mnemonic: Ret,
+            operand_list: [],
+        },
+    ),
+}
+Line {
+    label: [],
+    statement: Instruction(
+        InstructionStatement {
+            completed: false,
+            mnemonic: Call,
+            operand_list: [],
+        },
+    ),
+}
+Line {
+    label: [],
+    statement: Directive(
+        DirectiveStatement {
+            completed: false,
+            directive: Ascii,
+        },
+    ),
+}
+Line {
+    label: [],
+    statement: Directive(
+        DirectiveStatement {
+            completed: false,
+            directive: Asciz,
+        },
+    ),
+}
