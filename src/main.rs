@@ -13,5 +13,9 @@ fn main() {
 
     let mut tokenizer = tokenizer::Tokenizer::new(original);
 
-    let tokens = tokenizer.tokenize();
+    let lexemes = tokenizer.tokenize();
+
+    for lexeme in lexemes {
+        println!("{}:{}    {:?}", lexeme.line, lexeme.col, lexeme.chunk);
+    }
 }
