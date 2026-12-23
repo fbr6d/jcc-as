@@ -225,3 +225,9 @@ pub const MNEMONICS: [&str; 180] = [
     "cmovg",
     "cmovnle",
 ];
+
+pub const NO_OPERAND_MNEMONICS: [&str; 24] = [
+    "cbw", "cwde", "cdqe", "cwd", "cdq", "cqo", "cld", "std", "movsb", "nop", "ret", "leave",
+    "syscall", "ud2", "fld1", "fldz", "fchs", "fxch", "faddp", "fsubp", "fsubrp", "fmulp", "fdivp",
+    "fdivrp",
+];

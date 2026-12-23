@@ -43,6 +43,7 @@ mov     eax, 0b1010
 mov     eax, 0B1
 .double 1.5, -2., 3.25e-3, 1E10, +7
 .float  0.5, 6
+.byte   0xe3
 
 # 4. 식과 현재 위치
 .long .-main

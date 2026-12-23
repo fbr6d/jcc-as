@@ -40,7 +40,7 @@ fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
 
     init_source(
-        &dir.join("lex.s")
+        &dir.join("all.s")
             .to_string_lossy(),
     );
 
@@ -58,6 +58,6 @@ fn main() {
     let tokens = lexer.lex();
 
     for token in tokens {
-        print!("{} ", token.token_type)
+        println!("{:04}:{:03}    {}", token.line, token.col, token.token_type);
     }
 }

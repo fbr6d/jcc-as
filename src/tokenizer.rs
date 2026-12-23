@@ -82,6 +82,7 @@ impl Tokenizer {
     pub fn handle_int(&mut self, string: String, col: usize) -> Vec<Lexeme> {
         let mut out = Vec::new();
         let ints = string.split_inclusive(&['+', '-'][..]);
+        let mut inner_col = col;
 
         for int in ints {
             let (trimmed, operators) = if int.ends_with("+") {
@@ -92,42 +93,44 @@ impl Tokenizer {
                 (int, None)
             };
 
-            let u64_int = if trimmed.starts_with("0x") || trimmed.starts_with("0X") {
+            let u64_int = if trimmed.eq("0") {
+                0
+            } else if trimmed.starts_with("0x") || trimmed.starts_with("0X") {
                 if let Ok(value) = u64::from_str_radix(
                     trimmed
-                        .trim_suffix("0x")
-                        .trim_suffix("0X"),
+                        .trim_prefix("0x")
+                        .trim_prefix("0X"),
                     16,
                 ) {
                     value
                 } else {
-                    error(self.line, self.col, "Tokenizer: parse hex error");
+                    error(self.line, inner_col, "Tokenizer: parse hex error");
                     0
                 }
             } else if trimmed.starts_with("0b") || trimmed.starts_with("0B") {
                 if let Ok(value) = u64::from_str_radix(
                     trimmed
-                        .trim_suffix("0x")
-                        .trim_suffix("0X"),
+                        .trim_prefix("0b")
+                        .trim_prefix("0B"),
                     2,
                 ) {
                     value
                 } else {
-                    error(self.line, self.col, "Tokenizer: parse bin error");
+                    error(self.line, inner_col, "Tokenizer: parse bin error");
                     0
                 }
             } else if trimmed.starts_with("0") {
-                if let Ok(value) = u64::from_str_radix(trimmed.trim_suffix("0"), 8) {
+                if let Ok(value) = u64::from_str_radix(trimmed.trim_prefix("0"), 8) {
                     value
                 } else {
-                    error(self.line, self.col, "Tokenizer: parse bin error");
+                    error(self.line, inner_col, "Tokenizer: parse oct error");
                     0
                 }
             } else {
                 if let Ok(value) = trimmed.parse::<u64>() {
                     value
                 } else {
-                    error(self.line, self.col, "Tokenizer: parse int error");
+                    error(self.line, inner_col, "Tokenizer: parse int error");
                     0
                 }
             };
@@ -137,20 +140,23 @@ impl Tokenizer {
                     out.push(Lexeme {
                         rawkind: RawKind::Int(u64_int),
                         line: self.line,
-                        col,
+                        col: inner_col,
                     });
+                    inner_col += trimmed.len();
                     out.push(Lexeme {
                         rawkind: RawKind::Punct(punct),
                         line: self.line,
-                        col,
+                        col: inner_col,
                     });
+                    inner_col += 1;
                 }
                 None => {
                     out.push(Lexeme {
                         rawkind: RawKind::Int(u64_int),
                         line: self.line,
-                        col,
+                        col: inner_col,
                     });
+                    inner_col += trimmed.len();
                 }
             }
         }
@@ -375,15 +381,9 @@ impl Tokenizer {
                         self.advance(1);
                     }
 
-                    let lexemes = if string.contains("+") || string.contains("-") {
-                        if string.contains("e")
-                            || string.contains("E")
-                            || string.contains(".")
-                                && !(string.contains("0x")
-                                    || string.contains("0X")
-                                    || string.contains("0b")
-                                    || string.contains("0B")
-                                    || string.starts_with("0"))
+                    let lexemes = if string.contains(&['+', '-', 'e', 'E', '.'][..]) {
+                        if string.contains(&['e', 'E', '.'][..])
+                            && !string.contains(&['x', 'X', 'b', 'B'][..])
                         {
                             self.handle_float(string, col)
                         } else {

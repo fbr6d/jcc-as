@@ -1,5 +1,4 @@
 use std::fmt;
-use std::ops::Deref;
 
 use crate::consts::*;
 use crate::error;
@@ -45,68 +44,20 @@ pub enum TokenType {
     Char(char),
     String(String),
 
-    Comment(String),
-
-    WS,
-
     LE,
 
     None,
 }
 
 impl fmt::Display for TokenType {
-    // fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    //     use TokenType::*;
-    //     match self {
-    //         Name(x) => write!(f, "Name({x})"),
-    //         Label(x) => write!(f, "Label({x})"),
-    //         Directive(x) => write!(f, "Directive({x})"),
-    //         Mnemonic(x) => write!(f, "Mnemonic({x})"),
-    //         Register(x) => write!(f, "Register({x})"),
-    //
-    //         Rep => write!(f, "rep"),
-    //         OffsetFlat => write!(f, "OFFSET FLAT:"),
-    //         Fs => write!(f, "fs:"),
-    //         Byte => write!(f, "BYTE PTR"),
-    //         Word => write!(f, "WORD PTR"),
-    //         DWord => write!(f, "DWORD PTR"),
-    //         QWord => write!(f, "QWORD PTR"),
-    //         XmmWord => write!(f, "XMMWORD PTR"),
-    //         TByte => write!(f, "TBYTE PTR"),
-    //
-    //         Comma => write!(f, ","),
-    //         At => write!(f, "@"),
-    //         Mul => write!(f, "*"),
-    //         Minus => write!(f, "-"),
-    //         Plus => write!(f, "+"),
-    //         LeftParent => write!(f, "("),
-    //         RightParent => write!(f, ")"),
-    //         LeftbBracket => write!(f, "["),
-    //         RightBracket => write!(f, "]"),
-    //
-    //         Int(x) => write!(f, "Int({x})"),
-    //         Float(x) => write!(f, "Float({x})"),
-    //         Char(x) => write!(f, "Char({})", *x as u32),
-    //         String(x) => write!(f, "String({x})"),
-    //
-    //         Comment(x) => write!(f, "Comment({x})"),
-    //
-    //         WS => write!(f, "WS"),
-    //
-    //         LE => write!(f, "LE"),
-    //
-    //         None => write!(f, "None"),
-    //     }
-    // }
-
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         use TokenType::*;
         match self {
-            Name(x) => write!(f, "{x}"),
-            Label(x) => write!(f, "{x}"),
-            Directive(x) => write!(f, "{x}"),
-            Mnemonic(x) => write!(f, "{x}"),
-            Register(x) => write!(f, "{x}"),
+            Name(x) => write!(f, "Name({x})"),
+            Label(x) => write!(f, "Label({x})"),
+            Directive(x) => write!(f, "Directive({x})"),
+            Mnemonic(x) => write!(f, "Mnemonic({x})"),
+            Register(x) => write!(f, "Register({x})"),
 
             Rep => write!(f, "rep"),
             OffsetFlat => write!(f, "OFFSET FLAT:"),
@@ -128,20 +79,60 @@ impl fmt::Display for TokenType {
             LeftbBracket => write!(f, "["),
             RightBracket => write!(f, "]"),
 
-            Int(x) => write!(f, "{x}"),
-            Float(x) => write!(f, "{x}"),
-            Char(x) => write!(f, "{}", *x as u32),
-            String(x) => write!(f, "{x}"),
+            Int(x) => write!(f, "Int({x})"),
+            Float(x) => write!(f, "Float({x})"),
+            Char(x) => write!(f, "Char({})", *x as u32),
+            String(x) => write!(f, "String({x})"),
 
-            Comment(x) => write!(f, "{x}"),
-
-            WS => write!(f, " "),
-
-            LE => write!(f, "\n"),
+            LE => write!(f, "LE"),
 
             None => write!(f, "None"),
         }
     }
+
+    // fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    //     use TokenType::*;
+    //     match self {
+    //         Name(x) => write!(f, "{x}"),
+    //         Label(x) => write!(f, "{x}"),
+    //         Directive(x) => write!(f, "{x}"),
+    //         Mnemonic(x) => write!(f, "{x}"),
+    //         Register(x) => write!(f, "{x}"),
+    //
+    //         Rep => write!(f, "rep"),
+    //         OffsetFlat => write!(f, "OFFSET FLAT:"),
+    //         Fs => write!(f, "fs:"),
+    //         Byte => write!(f, "BYTE PTR"),
+    //         Word => write!(f, "WORD PTR"),
+    //         DWord => write!(f, "DWORD PTR"),
+    //         QWord => write!(f, "QWORD PTR"),
+    //         XmmWord => write!(f, "XMMWORD PTR"),
+    //         TByte => write!(f, "TBYTE PTR"),
+    //
+    //         Comma => write!(f, ","),
+    //         At => write!(f, "@"),
+    //         Mul => write!(f, "*"),
+    //         Minus => write!(f, "-"),
+    //         Plus => write!(f, "+"),
+    //         LeftParent => write!(f, "("),
+    //         RightParent => write!(f, ")"),
+    //         LeftbBracket => write!(f, "["),
+    //         RightBracket => write!(f, "]"),
+    //
+    //         Int(x) => write!(f, "{x}"),
+    //         Float(x) => write!(f, "{x}"),
+    //         Char(x) => write!(f, "{}", *x as u32),
+    //         String(x) => write!(f, "{x}"),
+    //
+    //         Comment(x) => write!(f, "{x}"),
+    //
+    //         WS => write!(f, " "),
+    //
+    //         LE => writeln!(f),
+    //
+    //         None => write!(f, "None"),
+    //     }
+    // }
 }
 
 #[derive(Debug)]
@@ -246,7 +237,7 @@ impl Lexer {
                                 error(line, col, "lexer: cannot find required space");
                             }
                         } else if MNEMONICS.contains(&&ident[..]) {
-                            if ident.eq("ret") || ident.eq("nop") || ident.eq("movsb") {
+                            if NO_OPERAND_MNEMONICS.contains(&&ident[..]) {
                                 out.push(Token {
                                     token_type: TokenType::Mnemonic(ident.to_string()),
                                     line,
@@ -275,6 +266,19 @@ impl Lexer {
                             });
                             self.advance(1);
                             continue;
+                        } else if ident.eq("rep") {
+                            if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("movsb")))
+                            {
+                                out.push(Token {
+                                    token_type: TokenType::Rep,
+                                    line,
+                                    col,
+                                });
+                                self.advance(3);
+                                continue;
+                            } else {
+                                error(line, col, "ident rep");
+                            }
                         } else if ident.eq("BYTE") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
                             {
@@ -622,11 +626,13 @@ impl Lexer {
                             });
                         }
                     } else {
-                        out.push(Token {
-                            token_type: TokenType::LE,
-                            line,
-                            col,
-                        });
+                        if !out.is_empty() {
+                            out.push(Token {
+                                token_type: TokenType::LE,
+                                line,
+                                col,
+                            });
+                        }
                     }
                     self.advance(1);
                 }
