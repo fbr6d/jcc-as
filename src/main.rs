@@ -1,21 +1,63 @@
 mod consts;
+mod lexer;
 mod tokenizer;
 use std::fs;
+use std::sync::OnceLock;
+
+static SOURCE_TEXT: OnceLock<String> = OnceLock::new();
+
+fn init_source(path: &str) {
+    let content = fs::read_to_string(path).expect("jcc-as: cannot read file");
+
+    SOURCE_TEXT
+        .set(content)
+        .unwrap();
+}
+
+fn get_source() -> &'static str {
+    SOURCE_TEXT.get().unwrap()
+}
 
 fn error(line: usize, col: usize, str: &str) {
+    let padding = " ".repeat(col - 1);
+
     eprintln!("{line}:{col} {str}");
+    eprintln!(
+        "{}",
+        get_source()
+            .to_string()
+            .replace("\r\n", "\n")
+            .split("\n")
+            .nth(line - 1)
+            .unwrap()
+    );
+    eprintln!("{padding}^");
+
     std::process::exit(1);
 }
 
 fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
-    let original = fs::read_to_string(dir.join("quotes.s")).unwrap();
+
+    init_source(
+        &dir.join("lex.s")
+            .to_string_lossy(),
+    );
+
+    let original = get_source().to_string();
 
     let mut tokenizer = tokenizer::Tokenizer::new(original);
 
     let lexemes = tokenizer.tokenize();
 
-    for lexeme in lexemes {
-        println!("{}:{}    {:?}", lexeme.line, lexeme.col, lexeme.chunk);
+    // for lexeme in lexemes {
+    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
+    // }
+
+    let mut lexer = lexer::Lexer::from(lexemes);
+    let tokens = lexer.lex();
+
+    for token in tokens {
+        print!("{} ", token.token_type)
     }
 }

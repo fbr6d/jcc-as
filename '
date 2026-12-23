@@ -1,0 +1,41 @@
+mod consts;
+mod lexer;
+mod tokenizer;
+use std::fs;
+use std::sync::OnceLock;
+
+static SOURCE_TEXT: OnceLock<String> = OnceLock::new();
+
+fn init_source(path: &str) {
+    let content = fs::read_to_string(path).expect("파일을 읽을 수 없습니다");
+
+    SOURCE_TEXT
+        .set(content)
+        .unwrap();
+}
+
+fn error(line: usize, col: usize, str: &str) {
+    eprintln!("{line}:{col} {str}");
+    std::process::exit(1);
+}
+
+fn main() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
+    let original = fs::read_to_string(dir.join("lex.s")).unwrap();
+
+    let mut tokenizer = tokenizer::Tokenizer::new(original);
+
+    let lexemes = tokenizer.tokenize();
+
+    // for lexeme in lexemes {
+    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.chunk);
+    // }
+
+    let mut lexer = lexer::Lexer::from(lexemes);
+
+    let tokens = lexer.lex();
+    //
+    // for token in tokens {
+    //     print!("{}", token.token_type)
+    // }
+}
