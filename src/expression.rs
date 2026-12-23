@@ -1,0 +1,29 @@
+use crate::{lexer::TokenType, parser::*};
+
+#[derive(Debug, PartialEq)]
+pub struct Unary {
+    pub sign: Sign,
+    pub atom: Box<Atom>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Sign {
+    None,
+    Positive,
+    Negative,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Atom {
+    None,
+    Int(u64),
+    Char(char),
+    Symbol(String),
+    Expression(Expression),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Expression {
+    pub unary: Unary,
+    pub expr_vec: Vec<(char, Unary)>,
+}
