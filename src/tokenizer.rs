@@ -79,6 +79,93 @@ impl Tokenizer {
         Some(self.index)
     }
 
+    pub fn handle_int(&mut self, string: String, col: usize) -> Vec<Lexeme> {
+        let mut out = Vec::new();
+        let ints = string.split_inclusive(&['+', '-'][..]);
+
+        for int in ints {
+            let (trimmed, operators) = if int.ends_with("+") {
+                (int.trim_suffix("+"), Some('+'))
+            } else if int.ends_with("-") {
+                (int.trim_suffix("-"), Some('-'))
+            } else {
+                (int, None)
+            };
+
+            let u64_int = if trimmed.starts_with("0x") || trimmed.starts_with("0X") {
+                if let Ok(value) = u64::from_str_radix(
+                    trimmed
+                        .trim_suffix("0x")
+                        .trim_suffix("0X"),
+                    16,
+                ) {
+                    value
+                } else {
+                    error(self.line, self.col, "Tokenizer: parse hex error");
+                    0
+                }
+            } else if trimmed.starts_with("0b") || trimmed.starts_with("0B") {
+                if let Ok(value) = u64::from_str_radix(
+                    trimmed
+                        .trim_suffix("0x")
+                        .trim_suffix("0X"),
+                    2,
+                ) {
+                    value
+                } else {
+                    error(self.line, self.col, "Tokenizer: parse bin error");
+                    0
+                }
+            } else if trimmed.starts_with("0") {
+                if let Ok(value) = u64::from_str_radix(trimmed.trim_suffix("0"), 8) {
+                    value
+                } else {
+                    error(self.line, self.col, "Tokenizer: parse bin error");
+                    0
+                }
+            } else {
+                if let Ok(value) = trimmed.parse::<u64>() {
+                    value
+                } else {
+                    error(self.line, self.col, "Tokenizer: parse int error");
+                    0
+                }
+            };
+
+            match operators {
+                Some(punct) => {
+                    out.push(Lexeme {
+                        rawkind: RawKind::Int(u64_int),
+                        line: self.line,
+                        col,
+                    });
+                    out.push(Lexeme {
+                        rawkind: RawKind::Punct(punct),
+                        line: self.line,
+                        col,
+                    });
+                }
+                None => {
+                    out.push(Lexeme {
+                        rawkind: RawKind::Int(u64_int),
+                        line: self.line,
+                        col,
+                    });
+                }
+            }
+        }
+
+        out
+    }
+
+    pub fn handle_float(&mut self, string: String, col: usize) -> Vec<Lexeme> {
+        vec![Lexeme {
+            rawkind: RawKind::Float(string),
+            line: self.line,
+            col,
+        }]
+    }
+
     pub fn tokenize(&mut self) -> Vec<Lexeme> {
         let mut out = Vec::new();
 
@@ -288,88 +375,26 @@ impl Tokenizer {
                         self.advance(1);
                     }
 
-                    if (string.contains("+") || string.contains("-"))
-                        && !(string.contains("e") || string.contains("E"))
-                    {
-                        let mut numstring = String::new();
-                        let mut i_index = 0;
-
-                        while i_index < string.len() {
-                            let cur_char = string
-                                .chars()
-                                .nth(i_index)
-                                .unwrap();
-
-                            if cur_char == '+' || cur_char == '-' {
-                                if !numstring.is_empty() {
-                                    if numstring.starts_with("0x") || numstring.starts_with("0X") {
-                                        if let Ok(num) = u64::from_str_radix(&string[2..], 16) {
-                                            out.push(Lexeme {
-                                                rawkind: RawKind::Int(num),
-                                                line: self.line,
-                                                col,
-                                            });
-                                        } else {
-                                            error(self.line, col, "Tokenizer: invalid hex literal");
-                                        }
-                                    } else if numstring.starts_with("0") {
-                                        if let Ok(num) = u64::from_str_radix(&string[..], 8) {
-                                            out.push(Lexeme {
-                                                rawkind: RawKind::Int(num),
-                                                line: self.line,
-                                                col,
-                                            });
-                                        } else {
-                                            error(self.line, col, "Tokenizer: invalid oct literal");
-                                        }
-                                    } else if numstring.starts_with("0b")
-                                        | numstring.starts_with("0B")
-                                    {
-                                        if let Ok(num) = u64::from_str_radix(&string[2..], 2) {
-                                            out.push(Lexeme {
-                                                rawkind: RawKind::Int(num),
-                                                line: self.line,
-                                                col,
-                                            });
-                                        } else {
-                                            error(self.line, col, "Tokenizer: invalid bin literal");
-                                        }
-                                    } else {
-                                        if let Ok(num) = numstring.parse::<u64>() {
-                                            out.push(Lexeme {
-                                                rawkind: RawKind::Int(num),
-                                                line: self.line,
-                                                col,
-                                            });
-                                        } else {
-                                            error(self.line, col, "Tokenizer: parse int failed");
-                                        }
-                                    }
-                                }
-                                out.push(Lexeme {
-                                    rawkind: RawKind::Punct(cur_char),
-                                    line: self.line,
-                                    col,
-                                });
-                                numstring = String::new();
-                                i_index += 1;
-                            }
-
-                            numstring.push(
-                                string
-                                    .chars()
-                                    .nth(i_index)
-                                    .unwrap(),
-                            );
-                            i_index += 1;
+                    let lexemes = if string.contains("+") || string.contains("-") {
+                        if string.contains("e")
+                            || string.contains("E")
+                            || string.contains(".")
+                                && !(string.contains("0x")
+                                    || string.contains("0X")
+                                    || string.contains("0b")
+                                    || string.contains("0B")
+                                    || string.starts_with("0"))
+                        {
+                            self.handle_float(string, col)
+                        } else {
+                            self.handle_int(string, col)
                         }
                     } else {
-                        out.push(Lexeme {
-                            rawkind: RawKind::Float(string),
-                            line: self.line,
-                            col,
-                        });
-                        continue;
+                        self.handle_int(string, col)
+                    };
+
+                    for lexeme in lexemes {
+                        out.push(lexeme);
                     }
                 }
 
