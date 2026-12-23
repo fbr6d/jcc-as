@@ -4,14 +4,14 @@ use crate::consts::*;
 use crate::error;
 use crate::tokenizer::*;
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub struct Token {
     pub token_type: TokenType,
     pub line: usize,
     pub col: usize,
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq)]
 pub enum TokenType {
     Name(String),
     Label(String),
