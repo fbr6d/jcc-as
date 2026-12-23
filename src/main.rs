@@ -1,5 +1,6 @@
 mod consts;
 mod lexer;
+mod parser;
 mod tokenizer;
 
 use std::fs;
