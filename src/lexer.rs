@@ -40,7 +40,7 @@ pub enum TokenType {
     RightBracket,
 
     Int(u64),
-    Float(String),
+    Float(Float),
     Char(char),
     String(String),
 
@@ -80,7 +80,7 @@ impl fmt::Display for TokenType {
             RightBracket => write!(f, "]"),
 
             Int(x) => write!(f, "Int({x})"),
-            Float(x) => write!(f, "Float({x})"),
+            Float(x) => write!(f, "Float"),
             Char(x) => write!(f, "Char({})", *x as u32),
             String(x) => write!(f, "String({x})"),
 
@@ -572,9 +572,9 @@ impl Lexer {
                     self.advance(1);
                 }
 
-                RawKind::Float(str) => {
+                RawKind::Float(float) => {
                     out.push(Token {
-                        token_type: TokenType::Float(str.to_string()),
+                        token_type: TokenType::Float(*float),
                         line,
                         col,
                     });

@@ -1,3 +1,4 @@
+use crate::expression::Sign;
 use std::fmt;
 
 use crate::error;
@@ -9,6 +10,19 @@ pub struct Lexeme {
     pub col: usize,
 }
 
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct Float {
+    integer: u64,
+    decimal: u64,
+    exponent: Option<Exponent>,
+}
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub struct Exponent {
+    sign: Sign,
+    exponent: u64,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum RawKind {
     Ident(String),
@@ -17,7 +31,7 @@ pub enum RawKind {
 
     Int(u64),
 
-    Float(String),
+    Float(Float),
 
     Punct(char),
     Comment(String),
@@ -40,7 +54,7 @@ impl fmt::Display for RawKind {
             RawKind::Quote(x) => write!(f, "Quote({x})"),
             RawKind::Char(x) => write!(f, "Char({x})"),
             RawKind::Int(x) => write!(f, "Int({x})"),
-            RawKind::Float(x) => write!(f, "Float({x})"),
+            RawKind::Float(_x) => write!(f, "Float"),
             RawKind::Punct(x) => write!(f, "Punct({x})"),
             RawKind::Comment(x) => write!(f, "Comment({x})"),
             RawKind::WS => write!(f, "WS"),
@@ -79,101 +93,168 @@ impl Tokenizer {
         Some(self.index)
     }
 
-    pub fn handle_int(&mut self, string: String, col: usize) -> Vec<Lexeme> {
+    pub fn str_to_char(string: &str, index: usize) -> Option<char> {
+        string.chars().nth(index)
+    }
+
+    pub fn is_exponent(&self, string: &str) -> Option<Exponent> {
+        let mut index = 0;
+
+        if Tokenizer::str_to_char(string, index).is_some_and(|c| c == 'e' || c == 'E') {
+            index += 1;
+
+            let sign = match Tokenizer::str_to_char(string, index) {
+                Some('+') => {
+                    index += 1;
+                    Sign::Positive
+                }
+                Some('-') => {
+                    index += 1;
+                    Sign::Negative
+                }
+                _ => Sign::None,
+            };
+
+            let start = index;
+
+            while let Some(chr) = Tokenizer::str_to_char(string, index)
+                && chr.is_ascii_digit()
+            {
+                index += 1;
+            }
+
+            let exponent = match &string[start..index].parse::<u64>() {
+                Ok(int) => *int,
+                Err(_) => 0,
+            };
+
+            Some(Exponent { sign, exponent })
+        } else {
+            None
+        }
+    }
+
+    pub fn is_float(&self, string: &str) -> Option<Float> {
+        let mut index = 0;
+        let mut start = index;
+
+        while let Some(chr) = Tokenizer::str_to_char(string, index)
+            && chr.is_ascii_digit()
+        {
+            index += 1;
+        }
+
+        let integer = match &string[start..index].parse::<u64>() {
+            Ok(int) => *int,
+            Err(_) => return None,
+        };
+
+        if Tokenizer::str_to_char(string, index).unwrap() == '.' {
+            index += 1;
+            start = index;
+
+            while Tokenizer::str_to_char(string, index)
+                .unwrap_or_else(|| {
+                    error(self.line, self.col, "parseerror");
+                    panic!()
+                })
+                .is_ascii_digit()
+            {
+                index += 1;
+            }
+
+            let decimal = match &string[start..index].parse::<u64>() {
+                Ok(int) => *int,
+                Err(_) => 0,
+            };
+
+            if let Some(exponent) = self.is_exponent(&string[index..]) {
+                return Some(Float {
+                    integer,
+                    decimal,
+                    exponent: Some(exponent),
+                });
+            } else {
+                return Some(Float {
+                    integer,
+                    decimal,
+                    exponent: None,
+                });
+            }
+        } else if let Some(exponent) = self.is_exponent(&string[index..]) {
+            return Some(Float {
+                integer,
+                decimal: 0,
+                exponent: Some(exponent),
+            });
+        }
+
+        None
+    }
+
+    pub fn is_expr(&self, string: &str) -> Option<Vec<RawKind>> {
         let mut out = Vec::new();
-        let ints = string.split_inclusive(&['+', '-'][..]);
-        let mut inner_col = col;
+        let mut index = 0;
 
-        for int in ints {
-            let (trimmed, operators) = if int.ends_with("+") {
-                (int.trim_suffix("+"), Some('+'))
-            } else if int.ends_with("-") {
-                (int.trim_suffix("-"), Some('-'))
-            } else {
-                (int, None)
-            };
+        while let Some(chr) = Tokenizer::str_to_char(string, index) {
+            let start = index;
+            match chr {
+                '+' => {
+                    out.push(RawKind::Punct('+'));
+                    index += 1;
+                }
+                '-' => {
+                    out.push(RawKind::Punct('-'));
+                    index += 1;
+                }
 
-            let u64_int = if trimmed.eq("0") {
-                0
-            } else if trimmed.starts_with("0x") || trimmed.starts_with("0X") {
-                if let Ok(value) = u64::from_str_radix(
-                    trimmed
-                        .trim_prefix("0x")
-                        .trim_prefix("0X"),
-                    16,
-                ) {
-                    value
-                } else {
-                    error(self.line, inner_col, "Tokenizer: parse hex error");
-                    0
-                }
-            } else if trimmed.starts_with("0b") || trimmed.starts_with("0B") {
-                if let Ok(value) = u64::from_str_radix(
-                    trimmed
-                        .trim_prefix("0b")
-                        .trim_prefix("0B"),
-                    2,
-                ) {
-                    value
-                } else {
-                    error(self.line, inner_col, "Tokenizer: parse bin error");
-                    0
-                }
-            } else if trimmed.starts_with("0") {
-                if let Ok(value) = u64::from_str_radix(trimmed.trim_prefix("0"), 8) {
-                    value
-                } else {
-                    error(self.line, inner_col, "Tokenizer: parse oct error");
-                    0
-                }
-            } else {
-                if let Ok(value) = trimmed.parse::<u64>() {
-                    value
-                } else {
-                    error(self.line, inner_col, "Tokenizer: parse int error");
-                    0
-                }
-            };
+                _ => {
+                    while let Some(chr) = Tokenizer::str_to_char(string, index)
+                        && matches!(chr, '0'..='9' | 'a'..='f' | 'A'..='F' | 'x' | 'X')
+                    {
+                        index += 1;
+                    }
 
-            match operators {
-                Some(punct) => {
-                    out.push(Lexeme {
-                        rawkind: RawKind::Int(u64_int),
-                        line: self.line,
-                        col: inner_col,
-                    });
-                    inner_col += trimmed.len();
-                    out.push(Lexeme {
-                        rawkind: RawKind::Punct(punct),
-                        line: self.line,
-                        col: inner_col,
-                    });
-                    inner_col += 1;
-                }
-                None => {
-                    out.push(Lexeme {
-                        rawkind: RawKind::Int(u64_int),
-                        line: self.line,
-                        col: inner_col,
-                    });
-                    inner_col += trimmed.len();
+                    let slice = &string[start..index];
+
+                    if let Some(int) = self.is_int(slice) {
+                        out.push(RawKind::Int(int));
+                    } else {
+                        out.push(RawKind::Ident(slice.to_string()));
+                    }
                 }
             }
         }
 
-        out
+        Some(out)
     }
 
-    pub fn handle_float(&mut self, string: String, col: usize) -> Vec<Lexeme> {
-        vec![Lexeme {
-            rawkind: RawKind::Float(string),
-            line: self.line,
-            col,
-        }]
+    pub fn is_int(&self, string: &str) -> Option<u64> {
+        let int = if string.starts_with("0x") | string.starts_with("0X") {
+            u64::from_str_radix(
+                string
+                    .trim_prefix("0x")
+                    .trim_prefix("0X"),
+                16,
+            )
+        } else if string.starts_with("0b") | string.starts_with("0B") {
+            u64::from_str_radix(
+                string
+                    .trim_prefix("0b")
+                    .trim_prefix("0B"),
+                2,
+            )
+        } else if string.starts_with("0") {
+            u64::from_str_radix(string, 8)
+        } else {
+            string.parse::<u64>()
+        };
+
+        int.ok()
     }
 
     pub fn tokenize(&mut self) -> Vec<Lexeme> {
-        let mut out = Vec::new();
+        let mut lexeme_out = Vec::new();
 
         while let Some(chr) = self.peek(0) {
             let mut string = String::new();
@@ -254,7 +335,7 @@ impl Tokenizer {
                     string.push('\"');
                     self.advance(1);
 
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::Quote(string),
                         line: self.line,
                         col,
@@ -322,7 +403,7 @@ impl Tokenizer {
                                 _ => error(self.line, col, "tokenizer: escape error"),
                             }
 
-                            out.push(Lexeme {
+                            lexeme_out.push(Lexeme {
                                 rawkind: RawKind::Char(string),
                                 line: self.line,
                                 col,
@@ -331,7 +412,7 @@ impl Tokenizer {
                             error(self.line, col, "tokenizer: escape error");
                         }
                     } else if let Some(chr_char) = self.peek(1) {
-                        out.push(Lexeme {
+                        lexeme_out.push(Lexeme {
                             rawkind: RawKind::Char(chr_char.to_string()),
                             line: self.line,
                             col,
@@ -351,7 +432,7 @@ impl Tokenizer {
                         self.advance(1);
                     }
 
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::Comment(string),
                         line: self.line,
                         col,
@@ -366,7 +447,7 @@ impl Tokenizer {
                         self.advance(1);
                     }
 
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::Ident(string),
                         line: self.line,
                         col,
@@ -381,25 +462,33 @@ impl Tokenizer {
                         self.advance(1);
                     }
 
-                    let lexemes = if string.contains(&['+', '-', 'e', 'E', '.'][..]) {
-                        if string.contains(&['e', 'E', '.'][..])
-                            && !string.contains(&['x', 'X', 'b', 'B'][..])
-                        {
-                            self.handle_float(string, col)
-                        } else {
-                            self.handle_int(string, col)
+                    if let Some(float) = self.is_float(&string) {
+                        lexeme_out.push(Lexeme {
+                            rawkind: RawKind::Float(float),
+                            line: self.line,
+                            col,
+                        });
+                    } else if let Some(vec) = self.is_expr(&string) {
+                        for rawkind in vec {
+                            lexeme_out.push(Lexeme {
+                                rawkind,
+                                line: self.line,
+                                col,
+                            });
                         }
+                    } else if let Some(int) = self.is_int(&string) {
+                        lexeme_out.push(Lexeme {
+                            rawkind: RawKind::Int(int),
+                            line: self.line,
+                            col,
+                        });
                     } else {
-                        self.handle_int(string, col)
-                    };
-
-                    for lexeme in lexemes {
-                        out.push(lexeme);
+                        error(self.line, col, "tokenizer: invalid literal");
                     }
                 }
 
                 ',' | '@' | '*' | '-' | '+' | '(' | ')' | '[' | ']' | ':' => {
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::Punct(*chr),
                         line: self.line,
                         col,
@@ -408,7 +497,7 @@ impl Tokenizer {
                 }
 
                 '\n' | '\0' => {
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::LE,
                         line: self.line,
                         col,
@@ -420,7 +509,7 @@ impl Tokenizer {
 
                 '\r' => {
                     if self.peek(1) == Some(&'\n') {
-                        out.push(Lexeme {
+                        lexeme_out.push(Lexeme {
                             rawkind: RawKind::LE,
                             line: self.line,
                             col,
@@ -439,7 +528,7 @@ impl Tokenizer {
                     {
                         self.advance(1);
                     }
-                    out.push(Lexeme {
+                    lexeme_out.push(Lexeme {
                         rawkind: RawKind::WS,
                         line: self.line,
                         col,
@@ -449,6 +538,6 @@ impl Tokenizer {
                 _ => error(self.line, col, "tokenizer: unknown stream"),
             }
         }
-        out
+        lexeme_out
     }
 }

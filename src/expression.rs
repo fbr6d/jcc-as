@@ -6,7 +6,7 @@ pub struct Unary {
     pub atom: Box<Atom>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug, PartialEq, Clone, Copy)]
 pub enum Sign {
     None,
     Positive,
