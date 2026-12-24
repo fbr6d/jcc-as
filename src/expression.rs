@@ -19,11 +19,18 @@ pub enum Atom {
     Int(u64),
     Char(char),
     Symbol(String),
-    Expression(Expression),
+    Expression(Box<Expression>),
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Expression {
-    pub unary: Unary,
-    pub expr_vec: Vec<(char, Unary)>,
+    pub unary: Box<Unary>,
+    pub expr_vec: Vec<(char, Box<Unary>)>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct AddressExpr {
+    pub unary: Box<Unary>,
+    pub reloc_suffix: RelocsuffixType,
+    pub address_expr_vec: Vec<(char, Box<Unary>)>,
 }

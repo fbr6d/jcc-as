@@ -44,7 +44,7 @@ fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
 
     init_source(
-        &dir.join("all.s")
+        &dir.join("test.s")
             .to_string_lossy(),
     );
 
@@ -61,7 +61,12 @@ fn main() {
     let mut lexer = lexer::Lexer::from(lexemes);
     let tokens = lexer.lex();
 
-    for token in tokens {
-        println!("{:04}:{:03}    {}", token.line, token.col, token.token_type);
-    }
+    // for token in tokens {
+    //     println!("{:04}:{:03}    {}", token.line, token.col, token.token_type);
+    // }
+
+    let mut parser = parser::Parser::from(tokens);
+    let lines = parser.parse();
+
+    println!("{:#?}", lines);
 }

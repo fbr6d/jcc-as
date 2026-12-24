@@ -50,14 +50,7 @@ pub enum OperandType {
 #[derive(Debug, PartialEq)]
 pub struct Immediate {
     offsetflat: bool,
-    address_expr: AddressExpr,
-}
-
-#[derive(Debug, PartialEq)]
-pub struct AddressExpr {
-    unary: Unary,
-    reloc_suffix: RelocsuffixType,
-    address_expr_vec: Vec<(char, Unary)>,
+    address_expr: Box<AddressExpr>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -95,7 +88,8 @@ impl Parser {
         Some(self.index)
     }
 
-    pub fn handle_expr(&mut self) -> Expression {
+    pub fn handle_expr(&mut self) -> Box<Expression> {
+        self.advance(1);
         let mut expression = Expression {
             unary: self.handle_unary(),
             expr_vec: Vec::new(),
@@ -107,31 +101,51 @@ impl Parser {
             let col = token.col;
 
             let push = match tokentype {
-                TokenType::Plus => ('+', self.handle_unary()),
-                TokenType::Minus => ('-', self.handle_unary()),
-                _ => panic!(),
+                TokenType::Plus => {
+                    self.advance(1);
+                    ('+', self.handle_unary())
+                }
+                TokenType::Minus => {
+                    self.advance(1);
+                    ('-', self.handle_unary())
+                }
+                _ => break,
             };
             expression.expr_vec.push(push);
         }
 
-        expression
+        self.advance(1);
+
+        Box::new(expression)
     }
 
-    pub fn handle_atom(&mut self) -> Atom {
-        match &self
-            .peek(0)
-            .unwrap()
-            .token_type
-        {
-            TokenType::Int(int) => Atom::Int(*int),
-            TokenType::Char(char) => Atom::Char(*char),
-            TokenType::Name(name) => Atom::Symbol(name.clone()),
-            TokenType::LeftParent => Atom::Expression(self.handle_expr()),
-            _ => panic!(),
-        }
+    pub fn handle_atom(&mut self) -> Box<Atom> {
+        Box::new(
+            match self
+                .peek(0)
+                .unwrap()
+                .token_type
+            {
+                TokenType::Int(int) => {
+                    self.advance(1);
+                    Atom::Int(int)
+                }
+                TokenType::Char(char) => {
+                    self.advance(1);
+                    Atom::Char(char)
+                }
+                TokenType::Name(ref name) => {
+                    let copy = Atom::Symbol(name.clone());
+                    self.advance(1);
+                    copy
+                }
+                TokenType::LeftParent => Atom::Expression(self.handle_expr()),
+                _ => Atom::None,
+            },
+        )
     }
 
-    pub fn handle_unary(&mut self) -> Unary {
+    pub fn handle_unary(&mut self) -> Box<Unary> {
         let mut unary = Unary {
             sign: Sign::None,
             atom: Box::new(Atom::None),
@@ -155,24 +169,45 @@ impl Parser {
             _ => self.handle_atom(),
         };
 
-        *unary.atom = atom;
+        *unary.atom = *atom;
 
-        unary
+        Box::new(unary)
     }
 
-    pub fn handle_address_expr(&mut self) -> AddressExpr {
+    pub fn handle_address_expr(&mut self) -> Box<AddressExpr> {
         let mut addres_expr = AddressExpr {
-            unary: Unary {
+            unary: Box::new(Unary {
                 sign: Sign::None,
                 atom: Box::new(Atom::None),
-            },
+            }),
             reloc_suffix: RelocsuffixType::None,
             address_expr_vec: Vec::new(),
         };
 
-        let unary = self.handle_unary();
+        addres_expr.unary = self.handle_unary();
 
-        addres_expr
+        while let Some(token) = self.peek(0) {
+            let tokentype = &token.token_type;
+            let line = token.line;
+            let col = token.col;
+
+            let push = match tokentype {
+                TokenType::Plus => {
+                    self.advance(1);
+                    ('+', self.handle_unary())
+                }
+                TokenType::Minus => {
+                    self.advance(1);
+                    ('-', self.handle_unary())
+                }
+                _ => break,
+            };
+            addres_expr
+                .address_expr_vec
+                .push(push);
+        }
+
+        Box::new(addres_expr)
     }
 
     pub fn get_operand_list(&mut self) -> Vec<OperandType> {
@@ -185,41 +220,69 @@ impl Parser {
             match tokentype {
                 TokenType::Register(reg) => {
                     out.push(OperandType::Register(RegisterName::from(reg)));
+                    self.advance(1);
                 }
+
                 TokenType::OffsetFlat => {
                     self.advance(1);
                     let address_expr = self.handle_address_expr();
-                    let mut immediate = Immediate {
+                    let immediate = Immediate {
                         offsetflat: true,
                         address_expr,
                     };
+                    out.push(OperandType::Immediate(immediate));
                 }
+                TokenType::Int(_int) => {
+                    let address_expr = self.handle_address_expr();
+                    let immediate = Immediate {
+                        offsetflat: false,
+                        address_expr,
+                    };
+                    out.push(OperandType::Immediate(immediate));
+                }
+                TokenType::Plus | TokenType::Minus => {
+                    let address_expr = self.handle_address_expr();
+                    let immediate = Immediate {
+                        offsetflat: false,
+                        address_expr,
+                    };
+                    out.push(OperandType::Immediate(immediate));
+                }
+
+                TokenType::Byte
+                | TokenType::Word
+                | TokenType::DWord
+                | TokenType::QWord
+                | TokenType::XmmWord
+                | TokenType::TByte => {}
 
                 TokenType::Comma => {
                     self.advance(1);
                 }
-                _ => panic!(),
+                _ => break,
             }
         }
 
         out
     }
 
-    pub fn parse(&mut self) {
+    pub fn parse(&mut self) -> Vec<Line> {
+        let mut out = Vec::new();
+        let mut current_line = Line {
+            state: LineState::None,
+            label: Vec::new(),
+            statement: StatementType::None,
+        };
         while let Some(token) = self.peek(0) {
-            let mut current_line = Line {
-                state: LineState::None,
-                label: Vec::new(),
-                statement: StatementType::None,
-            };
-
             let tokentype = &token.token_type;
             let line = token.line;
             let col = token.col;
 
             match tokentype {
                 TokenType::Label(label) => {
-                    if current_line.state == LineState::None {
+                    if current_line.state == LineState::None
+                        && current_line.state == LineState::Label
+                    {
                         current_line.state = LineState::Label;
 
                         current_line
@@ -247,13 +310,30 @@ impl Parser {
                         let mnemonic_name = MnemonicName::from(mne);
                         self.advance(1);
                         let operand_list = self.get_operand_list();
+
+                        current_line.statement = StatementType::Instruction(Instruction {
+                            mnemonic: mnemonic_name,
+                            operand_list,
+                        })
                     } else {
                         panic!()
                     }
                 }
 
+                TokenType::LE => {
+                    out.push(current_line);
+                    current_line = Line {
+                        state: LineState::None,
+                        label: Vec::new(),
+                        statement: StatementType::None,
+                    };
+                    self.advance(1);
+                }
+
                 _ => panic!(),
             }
         }
+
+        out
     }
 }
