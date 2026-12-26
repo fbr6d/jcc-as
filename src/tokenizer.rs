@@ -216,7 +216,19 @@ impl Tokenizer {
                             IntErrorKind::PosOverflow | IntErrorKind::NegOverflow => {
                                 error(self.line, self.col, "tokeinzer: parse int error")
                             }
-                            _ => out.push((start, RawKind::Ident(slice.to_string()))),
+                            _ => {
+                                if slice.starts_with(['_', '.', '$'])
+                                    || slice
+                                        .chars()
+                                        .next()
+                                        .unwrap()
+                                        .is_ascii_alphabetic()
+                                {
+                                    out.push((start, RawKind::Ident(slice.to_string())));
+                                } else {
+                                    error(self.line, self.col, "tokenizer: invaild name string")
+                                }
+                            }
                         },
                     }
                 }

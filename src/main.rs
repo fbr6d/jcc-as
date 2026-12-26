@@ -57,9 +57,11 @@ fn main() {
 
     let lexemes = tokenizer.tokenize();
 
-    // for lexeme in lexemes {
-    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
-    // }
+    for lexeme in &lexemes {
+        println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
+    }
+
+    println!();
 
     let mut lexer = lexer::Lexer::from(lexemes);
     let tokens = lexer.lex();
@@ -70,11 +72,14 @@ fn main() {
             token.line, token.col, token.token_type
         );
     }
+    println!();
 
     let mut parser = parser::Parser::from(tokens);
     let lines = parser.parse();
 
     println!("{:#?}", lines);
+
+    println!();
 
     parser::Parser::render(lines);
 }

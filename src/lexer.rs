@@ -421,6 +421,29 @@ impl Lexer {
                     if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Punct(c) if *c == ':'))
                         || matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Punct(c) if *c == ':'))
                     {
+                        let trim = quote
+                            .trim_prefix("\"")
+                            .trim_suffix("\"")
+                            .to_string();
+
+                        if !(trim.starts_with(['.', '_', '$'])
+                            || trim
+                                .chars()
+                                .next()
+                                .unwrap()
+                                .is_ascii_alphabetic())
+                        {
+                            error(line, col, "parser: invalid label")
+                        }
+                        for chr in trim.chars() {
+                            if !(chr.is_ascii_alphabetic()
+                                || chr.is_ascii_digit()
+                                || matches!(chr, '.' | '_' | '$'))
+                            {
+                                error(line, col, "parser: invalid label")
+                            }
+                        }
+
                         out.push(Token {
                             token_type: TokenType::Label(
                                 quote

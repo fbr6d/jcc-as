@@ -113,11 +113,16 @@ pub enum RelocsuffixType {
 pub struct Parser {
     pub tokens: Vec<Token>,
     pub index: usize,
+    pub parent_vec: Vec<char>,
 }
 
 impl Parser {
     pub fn from(tokens: Vec<Token>) -> Self {
-        Self { tokens, index: 0 }
+        Self {
+            tokens,
+            index: 0,
+            parent_vec: Vec::new(),
+        }
     }
 
     pub fn peek(&self, displacement: isize) -> Option<&Token> {
@@ -162,6 +167,8 @@ impl Parser {
         let unary = self.handle_unary();
 
         while let Some(token) = self.peek(0) {
+            let line = token.line;
+            let col = token.col;
             match &token.token_type {
                 TokenType::Plus => {
                     self.advance(1);
@@ -172,8 +179,16 @@ impl Parser {
                     out.push((Sign::Negative, self.handle_unary()));
                 }
                 TokenType::RightParent => {
-                    self.advance(1);
-                    break;
+                    if let Some(chr) = self.parent_vec.pop() {
+                        if chr == '(' {
+                            self.advance(1);
+                            break;
+                        } else {
+                            error(line, col, "parser: pair error");
+                        }
+                    } else {
+                        error(line, col, "parser: pair error");
+                    }
                 }
 
                 _ => error(token.line, token.col, "parser: handle expression error"),
@@ -211,6 +226,7 @@ impl Parser {
                 Box::new(Atom::Symbol(name.to_string()))
             }
             TokenType::LeftParent => {
+                self.parent_vec.push('(');
                 self.advance(1);
                 let expr = self.handle_expr();
                 Box::new(Atom::Expression(expr))
@@ -226,19 +242,30 @@ impl Parser {
         };
 
         if let Some(token) = self.peek(0) {
+            let line = token.line;
+            let col = token.col;
             match &token.token_type {
                 TokenType::Plus => {
                     unary.sign = Sign::Positive;
                     self.advance(1);
                     unary.atom = self.handle_atom();
+                    if matches!(*unary.atom, Atom::None) {
+                        error(line, col, "atom is empty");
+                    }
                 }
                 TokenType::Minus => {
                     unary.sign = Sign::Negative;
                     self.advance(1);
                     unary.atom = self.handle_atom();
+                    if matches!(*unary.atom, Atom::None) {
+                        error(line, col, "atom is empty");
+                    }
                 }
                 _ => {
                     unary.atom = self.handle_atom();
+                    if matches!(*unary.atom, Atom::None) {
+                        error(line, col, "atom is empty");
+                    }
                 }
             }
         }
@@ -273,6 +300,8 @@ impl Parser {
         };
 
         while let Some(token) = self.peek(0) {
+            let line = token.line;
+            let col = token.col;
             match &token.token_type {
                 TokenType::Plus => {
                     self.advance(1);
@@ -283,8 +312,16 @@ impl Parser {
                     out.push((Sign::Negative, self.handle_unary()));
                 }
                 TokenType::RightParent => {
-                    self.advance(1);
-                    break;
+                    if let Some(chr) = self.parent_vec.pop() {
+                        if chr == '(' {
+                            self.advance(1);
+                            break;
+                        } else {
+                            error(line, col, "parser: pair error");
+                        }
+                    } else {
+                        error(line, col, "parser: pair error");
+                    }
                 }
 
                 _ => break,
@@ -318,8 +355,18 @@ impl Parser {
             | TokenType::LeftParent => {
                 let line = token.line;
                 let col = token.col;
+                if matches!(token.token_type, TokenType::LeftParent) {
+                    self.parent_vec.push('(');
+                }
                 let unary = self.handle_unary();
-                let reloc_suffix_type = if let Some(token) = self.peek(0) {
+                let reloc_suffix_type = if let Some(token) = self.peek(0)
+                    && matches!(
+                        token.token_type,
+                        TokenType::Plt
+                            | TokenType::Gotpcrel
+                            | TokenType::Tpoff
+                            | TokenType::Gottpoff
+                    ) {
                     match &token.token_type {
                         TokenType::Plt => {
                             self.advance(1);
@@ -340,7 +387,7 @@ impl Parser {
                         _ => RelocsuffixType::None,
                     }
                 } else {
-                    error(line, col, "parser: handle memory addr type error")
+                    RelocsuffixType::None
                 };
                 let bracket_address = if let Some(token) = self.peek(0)
                     && matches!(token.token_type, TokenType::LeftBracket)
@@ -392,7 +439,7 @@ impl Parser {
         }
 
         if let Some(token) = self.peek(0)
-            && !matches!(token.token_type, TokenType::LE)
+            && !matches!(token.token_type, TokenType::LE | TokenType::Comma)
         {
             error(line, col, "parser: bracket is line end")
         }
@@ -420,6 +467,25 @@ impl Parser {
                     if let Some(token) = self.peek(2)
                         && let TokenType::Int(int) = token.token_type
                     {
+                        if !(reg.eq("rax")
+                            || reg.eq("rcx")
+                            || reg.eq("rdx")
+                            || reg.eq("rbx")
+                            || reg.eq("rbp")
+                            || reg.eq("rsi")
+                            || reg.eq("rdi")
+                            || reg.eq("r8")
+                            || reg.eq("r9")
+                            || reg.eq("r10")
+                            || reg.eq("r11")
+                            || reg.eq("r12")
+                            || reg.eq("r13")
+                            || reg.eq("r14")
+                            || reg.eq("r15"))
+                            || !(int == 1 || int == 2 || int == 4 || int == 8)
+                        {
+                            error(token.line, token.col, "parser: invaild register or scale");
+                        }
                         let out = AddressTerm::Index(RegisterName::from(reg), int);
                         self.advance(3);
                         out
@@ -447,6 +513,9 @@ impl Parser {
             | TokenType::LeftParent => {
                 let line = token.line;
                 let col = token.col;
+                if matches!(token.token_type, TokenType::LeftParent) {
+                    self.parent_vec.push('(');
+                }
                 let unary = self.handle_unary();
                 let reloc_suffix_type = if let Some(token) = self.peek(0) {
                     match token.token_type {
@@ -474,7 +543,18 @@ impl Parser {
                 AddressTerm::Displacement(unary, reloc_suffix_type)
             }
 
-            _ => AddressTerm::None,
+            _ => error(token.line, token.col, "parser: invaild token"),
+        }
+    }
+
+    pub fn handle_fs(&mut self) -> bool {
+        if let Some(token) = self.peek(0)
+            && matches!(token.token_type, TokenType::Fs)
+        {
+            self.advance(1);
+            true
+        } else {
+            false
         }
     }
 
@@ -486,42 +566,92 @@ impl Parser {
         };
 
         while let Some(token) = self.peek(0) {
+            let line = token.line;
+            let col = token.col;
             match token.token_type {
                 TokenType::Byte => {
                     memory.size = Size::Byte;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::Word => {
                     memory.size = Size::Word;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::DWord => {
                     memory.size = Size::DWord;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::QWord => {
                     memory.size = Size::QWord;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::XmmWord => {
                     memory.size = Size::XMMWord;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::TByte => {
                     memory.size = Size::TByte;
                     self.advance(1);
+                    memory.fs = self.handle_fs();
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
 
                 TokenType::Fs => {
                     memory.fs = true;
                     self.advance(1);
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
 
                 TokenType::Plus
@@ -531,11 +661,26 @@ impl Parser {
                 | TokenType::Name(_)
                 | TokenType::String(_)
                 | TokenType::LeftParent => {
+                    if matches!(token.token_type, TokenType::LeftParent) {
+                        self.parent_vec.push('(');
+                    }
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
 
                 TokenType::LeftBracket => {
                     memory.adress_type = self.handle_memory_addr_type();
+                    if let Some(token) = self.peek(0)
+                        && matches!(token.token_type, TokenType::LE | TokenType::Comma)
+                    {
+                    } else {
+                        error(line, col, "parser: handle memrory finished");
+                    };
                 }
                 TokenType::LE => break,
                 TokenType::Comma => break,
@@ -607,6 +752,7 @@ impl Parser {
 
                 // Immediate
                 TokenType::OffsetFlat => {
+                    self.advance(1);
                     out.push(OperandType::Immediate(Immediate {
                         offsetflat: true,
                         address_expr: self.handle_address_expr(),
@@ -614,7 +760,6 @@ impl Parser {
                     if self.is_next_exist_and_no_comma() {
                         error(line, col, "expect ','")
                     }
-                    self.advance(1);
                 }
                 TokenType::Plus
                 | TokenType::Minus
@@ -623,6 +768,9 @@ impl Parser {
                 | TokenType::Name(_)
                 | TokenType::String(_)
                 | TokenType::LeftParent => {
+                    if matches!(token.token_type, TokenType::LeftParent) {
+                        self.parent_vec.push('(');
+                    }
                     let mut index = 0;
                     // check memory
                     while let Some(token) = self.peek(index) {

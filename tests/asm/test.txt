@@ -1,1 +1,1 @@
-mov rax, OFFSET FLAT:msg
+comisd	xmm0, QWORD PTR .LC0[rip+]
