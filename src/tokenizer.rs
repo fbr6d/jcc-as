@@ -1,5 +1,8 @@
 use crate::expression::Sign;
-use std::fmt;
+use std::{
+    fmt,
+    num::{IntErrorKind, ParseIntError},
+};
 
 use crate::error;
 
@@ -10,10 +13,10 @@ pub struct Lexeme {
     pub col: usize,
 }
 
-#[derive(Debug, PartialEq, Clone, Copy)]
+#[derive(Debug, PartialEq, Clone)]
 pub struct Float {
-    integer: u64,
-    decimal: u64,
+    integer: String,
+    decimal: String,
     exponent: Option<Exponent>,
 }
 
@@ -144,83 +147,77 @@ impl Tokenizer {
             index += 1;
         }
 
-        let integer = match &string[start..index].parse::<u64>() {
-            Ok(int) => *int,
-            Err(_) => return None,
-        };
+        let integer = &string[start..index];
 
         if Tokenizer::str_to_char(string, index).unwrap() == '.' {
             index += 1;
             start = index;
 
-            while Tokenizer::str_to_char(string, index)
-                .unwrap_or_else(|| {
-                    error(self.line, self.col, "parseerror");
-                    panic!()
-                })
-                .is_ascii_digit()
+            while let Some(chr) = Tokenizer::str_to_char(string, index)
+                && chr.is_ascii_digit()
             {
                 index += 1;
             }
 
-            let decimal = match &string[start..index].parse::<u64>() {
-                Ok(int) => *int,
-                Err(_) => 0,
-            };
+            let decimal = &string[start..index];
 
             if let Some(exponent) = self.is_exponent(&string[index..]) {
-                return Some(Float {
-                    integer,
-                    decimal,
+                Some(Float {
+                    integer: integer.to_string(),
+                    decimal: decimal.to_string(),
                     exponent: Some(exponent),
-                });
+                })
             } else {
-                return Some(Float {
-                    integer,
-                    decimal,
+                Some(Float {
+                    integer: integer.to_string(),
+                    decimal: decimal.to_string(),
                     exponent: None,
-                });
+                })
             }
         } else if let Some(exponent) = self.is_exponent(&string[index..]) {
-            return Some(Float {
-                integer,
-                decimal: 0,
+            Some(Float {
+                integer: integer.to_string(),
+                decimal: "".to_string(),
                 exponent: Some(exponent),
-            });
+            })
+        } else {
+            None
         }
-
-        None
     }
 
-    pub fn is_expr(&self, string: &str) -> Option<Vec<RawKind>> {
+    pub fn is_expr(&self, string: &str) -> Option<Vec<(usize, RawKind)>> {
         let mut out = Vec::new();
         let mut index = 0;
 
         while let Some(chr) = Tokenizer::str_to_char(string, index) {
-            let start = index;
             match chr {
                 '+' => {
-                    out.push(RawKind::Punct('+'));
+                    out.push((index, RawKind::Punct('+')));
                     index += 1;
                 }
                 '-' => {
-                    out.push(RawKind::Punct('-'));
+                    out.push((index, RawKind::Punct('-')));
                     index += 1;
                 }
 
                 _ => {
+                    let start = index;
                     while let Some(chr) = Tokenizer::str_to_char(string, index)
-                        && matches!(chr, '0'..='9' | 'a'..='f' | 'A'..='F' | 'x' | 'X')
+                        && matches!(chr, '0'..='9' | 'a'..='z' | 'A'..='Z' | '_' | '.' | '$' )
                     {
                         index += 1;
                     }
 
                     let slice = &string[start..index];
 
-                    if let Some(int) = self.is_int(slice) {
-                        out.push(RawKind::Int(int));
-                    } else {
-                        out.push(RawKind::Ident(slice.to_string()));
+                    match self.is_int(slice) {
+                        Ok(int) => out.push((start, RawKind::Int(int))),
+                        Err(e) => match e.kind() {
+                            IntErrorKind::PosOverflow | IntErrorKind::NegOverflow => {
+                                error(self.line, self.col, "tokeinzer: parse int error")
+                            }
+                            _ => out.push((start, RawKind::Ident(slice.to_string()))),
+                        },
                     }
                 }
             }
@@ -229,8 +226,8 @@ impl Tokenizer {
         Some(out)
     }
 
-    pub fn is_int(&self, string: &str) -> Option<u64> {
-        let int = if string.starts_with("0x") | string.starts_with("0X") {
+    pub fn is_int(&self, string: &str) -> Result<u64, ParseIntError> {
+        if string.starts_with("0x") | string.starts_with("0X") {
             u64::from_str_radix(
                 string
                     .trim_prefix("0x")
@@ -248,9 +245,7 @@ impl Tokenizer {
             u64::from_str_radix(string, 8)
         } else {
             string.parse::<u64>()
-        };
-
-        int.ok()
+        }
     }
 
     pub fn tokenize(&mut self) -> Vec<Lexeme> {
@@ -446,6 +441,42 @@ impl Tokenizer {
                         string.push(*chr_ident);
                         self.advance(1);
                     }
+                    if string.eq("st") {
+                        while let Some(ws) = self.peek(0)
+                            && (*ws == ' ' || *ws == '\t')
+                        {
+                            self.advance(1);
+                        }
+                        if let Some(chr) = self.peek(0)
+                            && *chr == '('
+                        {
+                            self.advance(1);
+                            string.push('(');
+                            while let Some(ws) = self.peek(0)
+                                && (*ws == ' ' || *ws == '\t')
+                            {
+                                self.advance(1);
+                            }
+                            if let Some(num) = self.peek(0)
+                                && matches!(*num, '0'..='7')
+                            {
+                                string.push(*num);
+                                self.advance(1);
+                            } else {
+                                error(self.line, col, "tokenizer: expect correct number")
+                            }
+                            while let Some(rightparent) = self.peek(0)
+                                && *rightparent != ')'
+                            {
+                                if !(*rightparent == ' ' || *rightparent == '\t') {
+                                    error(self.line, col, "tokenizer: expect ')'");
+                                }
+                                self.advance(1);
+                            }
+                            string.push(')');
+                            self.advance(1);
+                        }
+                    }
 
                     lexeme_out.push(Lexeme {
                         rawkind: RawKind::Ident(string),
@@ -456,38 +487,38 @@ impl Tokenizer {
 
                 '0'..='9' => {
                     while let Some(chr_num) = self.peek(0)
-                        && matches!(*chr_num, '0'..='9' | 'a'..='f' | 'A'..='F' | 'x' | 'X' | '.' | '+' | '-')
+                        && matches!(*chr_num, '0'..='9' | 'a'..='z' | 'A'..='X' | '.' | '+' | '-' | '$' | '_')
                     {
                         string.push(*chr_num);
                         self.advance(1);
                     }
 
-                    if let Some(float) = self.is_float(&string) {
+                    if let Ok(int) = self.is_int(&string) {
+                        lexeme_out.push(Lexeme {
+                            rawkind: RawKind::Int(int),
+                            line: self.line,
+                            col,
+                        });
+                    } else if let Some(float) = self.is_float(&string) {
                         lexeme_out.push(Lexeme {
                             rawkind: RawKind::Float(float),
                             line: self.line,
                             col,
                         });
                     } else if let Some(vec) = self.is_expr(&string) {
-                        for rawkind in vec {
+                        for (delta, rawkind) in vec {
                             lexeme_out.push(Lexeme {
                                 rawkind,
                                 line: self.line,
-                                col,
+                                col: col + delta,
                             });
                         }
-                    } else if let Some(int) = self.is_int(&string) {
-                        lexeme_out.push(Lexeme {
-                            rawkind: RawKind::Int(int),
-                            line: self.line,
-                            col,
-                        });
                     } else {
                         error(self.line, col, "tokenizer: invalid literal");
                     }
                 }
 
-                ',' | '@' | '*' | '-' | '+' | '(' | ')' | '[' | ']' | ':' => {
+                ',' | '@' | '*' | '-' | '+' | '(' | ')' | '[' | ']' | ':' | '%' => {
                     lexeme_out.push(Lexeme {
                         rawkind: RawKind::Punct(*chr),
                         line: self.line,

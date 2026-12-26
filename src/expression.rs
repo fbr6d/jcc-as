@@ -25,12 +25,12 @@ pub enum Atom {
 #[derive(Debug, PartialEq)]
 pub struct Expression {
     pub unary: Box<Unary>,
-    pub expr_vec: Vec<(char, Box<Unary>)>,
+    pub expr_vec: Vec<(Sign, Box<Unary>)>,
 }
 
 #[derive(Debug, PartialEq)]
 pub struct AddressExpr {
     pub unary: Box<Unary>,
     pub reloc_suffix: RelocsuffixType,
-    pub address_expr_vec: Vec<(char, Box<Unary>)>,
+    pub address_expr_vec: Vec<(Sign, Box<Unary>)>,
 }

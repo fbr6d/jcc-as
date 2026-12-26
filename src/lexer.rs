@@ -1,5 +1,3 @@
-use std::fmt;
-
 use crate::consts::*;
 use crate::error;
 use crate::tokenizer::*;
@@ -29,14 +27,20 @@ pub enum TokenType {
     XmmWord,
     TByte,
 
-    Comma,
+    Plt,
+    Gotpcrel,
+    Tpoff,
+    Gottpoff,
+
     At,
+    Percent,
+    Comma,
     Mul,
     Minus,
     Plus,
     LeftParent,
     RightParent,
-    LeftbBracket,
+    LeftBracket,
     RightBracket,
 
     Int(u64),
@@ -45,95 +49,93 @@ pub enum TokenType {
     String(String),
 
     LE,
-
-    None,
 }
 
-impl fmt::Display for TokenType {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        use TokenType::*;
-        match self {
-            Name(x) => write!(f, "Name({x})"),
-            Label(x) => write!(f, "Label({x})"),
-            Directive(x) => write!(f, "Directive({x})"),
-            Mnemonic(x) => write!(f, "Mnemonic({x})"),
-            Register(x) => write!(f, "Register({x})"),
+// impl fmt::Display for TokenType {
+//     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+//         use TokenType::*;
+//         match self {
+//             Name(x) => write!(f, "Name({x})"),
+//             Label(x) => write!(f, "Label({x})"),
+//             Directive(x) => write!(f, "Directive({x})"),
+//             Mnemonic(x) => write!(f, "Mnemonic({x})"),
+//             Register(x) => write!(f, "Register({x})"),
+//
+//             Rep => write!(f, "rep"),
+//             OffsetFlat => write!(f, "OFFSET FLAT:"),
+//             Fs => write!(f, "fs:"),
+//             Byte => write!(f, "BYTE PTR"),
+//             Word => write!(f, "WORD PTR"),
+//             DWord => write!(f, "DWORD PTR"),
+//             QWord => write!(f, "QWORD PTR"),
+//             XmmWord => write!(f, "XMMWORD PTR"),
+//             TByte => write!(f, "TBYTE PTR"),
+//
+//             Comma => write!(f, ","),
+//             At => write!(f, "@"),
+//             Mul => write!(f, "*"),
+//             Minus => write!(f, "-"),
+//             Plus => write!(f, "+"),
+//             LeftParent => write!(f, "("),
+//             RightParent => write!(f, ")"),
+//             LeftbBracket => write!(f, "["),
+//             RightBracket => write!(f, "]"),
+//
+//             Int(x) => write!(f, "Int({x})"),
+//             Float(x) => write!(f, "Float"),
+//             Char(x) => write!(f, "Char({})", *x as u32),
+//             String(x) => write!(f, "String({x})"),
+//
+//             LE => write!(f, "LE"),
+//
+//             None => write!(f, "None"),
+//         }
+//     }
 
-            Rep => write!(f, "rep"),
-            OffsetFlat => write!(f, "OFFSET FLAT:"),
-            Fs => write!(f, "fs:"),
-            Byte => write!(f, "BYTE PTR"),
-            Word => write!(f, "WORD PTR"),
-            DWord => write!(f, "DWORD PTR"),
-            QWord => write!(f, "QWORD PTR"),
-            XmmWord => write!(f, "XMMWORD PTR"),
-            TByte => write!(f, "TBYTE PTR"),
-
-            Comma => write!(f, ","),
-            At => write!(f, "@"),
-            Mul => write!(f, "*"),
-            Minus => write!(f, "-"),
-            Plus => write!(f, "+"),
-            LeftParent => write!(f, "("),
-            RightParent => write!(f, ")"),
-            LeftbBracket => write!(f, "["),
-            RightBracket => write!(f, "]"),
-
-            Int(x) => write!(f, "Int({x})"),
-            Float(x) => write!(f, "Float"),
-            Char(x) => write!(f, "Char({})", *x as u32),
-            String(x) => write!(f, "String({x})"),
-
-            LE => write!(f, "LE"),
-
-            None => write!(f, "None"),
-        }
-    }
-
-    // fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-    //     use TokenType::*;
-    //     match self {
-    //         Name(x) => write!(f, "{x}"),
-    //         Label(x) => write!(f, "{x}"),
-    //         Directive(x) => write!(f, "{x}"),
-    //         Mnemonic(x) => write!(f, "{x}"),
-    //         Register(x) => write!(f, "{x}"),
-    //
-    //         Rep => write!(f, "rep"),
-    //         OffsetFlat => write!(f, "OFFSET FLAT:"),
-    //         Fs => write!(f, "fs:"),
-    //         Byte => write!(f, "BYTE PTR"),
-    //         Word => write!(f, "WORD PTR"),
-    //         DWord => write!(f, "DWORD PTR"),
-    //         QWord => write!(f, "QWORD PTR"),
-    //         XmmWord => write!(f, "XMMWORD PTR"),
-    //         TByte => write!(f, "TBYTE PTR"),
-    //
-    //         Comma => write!(f, ","),
-    //         At => write!(f, "@"),
-    //         Mul => write!(f, "*"),
-    //         Minus => write!(f, "-"),
-    //         Plus => write!(f, "+"),
-    //         LeftParent => write!(f, "("),
-    //         RightParent => write!(f, ")"),
-    //         LeftbBracket => write!(f, "["),
-    //         RightBracket => write!(f, "]"),
-    //
-    //         Int(x) => write!(f, "{x}"),
-    //         Float(x) => write!(f, "{x}"),
-    //         Char(x) => write!(f, "{}", *x as u32),
-    //         String(x) => write!(f, "{x}"),
-    //
-    //         Comment(x) => write!(f, "{x}"),
-    //
-    //         WS => write!(f, " "),
-    //
-    //         LE => writeln!(f),
-    //
-    //         None => write!(f, "None"),
-    //     }
-    // }
-}
+// fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+//     use TokenType::*;
+//     match self {
+//         Name(x) => write!(f, "{x}"),
+//         Label(x) => write!(f, "{x}"),
+//         Directive(x) => write!(f, "{x}"),
+//         Mnemonic(x) => write!(f, "{x}"),
+//         Register(x) => write!(f, "{x}"),
+//
+//         Rep => write!(f, "rep"),
+//         OffsetFlat => write!(f, "OFFSET FLAT:"),
+//         Fs => write!(f, "fs:"),
+//         Byte => write!(f, "BYTE PTR"),
+//         Word => write!(f, "WORD PTR"),
+//         DWord => write!(f, "DWORD PTR"),
+//         QWord => write!(f, "QWORD PTR"),
+//         XmmWord => write!(f, "XMMWORD PTR"),
+//         TByte => write!(f, "TBYTE PTR"),
+//
+//         Comma => write!(f, ","),
+//         At => write!(f, "@"),
+//         Mul => write!(f, "*"),
+//         Minus => write!(f, "-"),
+//         Plus => write!(f, "+"),
+//         LeftParent => write!(f, "("),
+//         RightParent => write!(f, ")"),
+//         LeftbBracket => write!(f, "["),
+//         RightBracket => write!(f, "]"),
+//
+//         Int(x) => write!(f, "{x}"),
+//         Float(x) => write!(f, "{x}"),
+//         Char(x) => write!(f, "{}", *x as u32),
+//         String(x) => write!(f, "{x}"),
+//
+//         Comment(x) => write!(f, "{x}"),
+//
+//         WS => write!(f, " "),
+//
+//         LE => writeln!(f),
+//
+//         None => write!(f, "None"),
+//     }
+// }
+// }
 
 #[derive(Debug)]
 pub struct Lexer {
@@ -504,18 +506,15 @@ impl Lexer {
                                     char.strip_prefix("\\x")
                                         .unwrap_or_else(|| {
                                             error(line, col, "char");
-                                            " "
                                         }),
                                     16,
                                 )
                                 .unwrap_or_else(|_| {
                                     error(line, col, "char");
-                                    0
                                 }),
                             )
                             .unwrap_or_else(|| {
                                 error(line, col, "char");
-                                ' '
                             });
                             out.push(Token {
                                 token_type: TokenType::Char(chr),
@@ -528,18 +527,15 @@ impl Lexer {
                                     char.strip_prefix("\\")
                                         .unwrap_or_else(|| {
                                             error(line, col, "char empty escape");
-                                            " "
                                         }),
                                     8,
                                 )
                                 .unwrap_or_else(|_| {
                                     error(line, col, "char");
-                                    0
                                 }),
                             )
                             .unwrap_or_else(|| {
                                 error(line, col, "char");
-                                ' '
                             });
                             out.push(Token {
                                 token_type: TokenType::Char(chr),
@@ -553,7 +549,6 @@ impl Lexer {
                                 char.parse()
                                     .unwrap_or_else(|_| {
                                         error(line, col, "char");
-                                        ' '
                                     }),
                             ),
                             line,
@@ -574,27 +569,116 @@ impl Lexer {
 
                 RawKind::Float(float) => {
                     out.push(Token {
-                        token_type: TokenType::Float(*float),
+                        token_type: TokenType::Float(float.clone()),
                         line,
                         col,
                     });
                     self.advance(1);
                 }
 
-                RawKind::Punct(punct) => {
-                    let mut out_punct = TokenType::None;
-                    match *punct {
-                        ',' => out_punct = TokenType::Comma,
-                        '@' => out_punct = TokenType::At,
-                        '*' => out_punct = TokenType::Mul,
-                        '+' => out_punct = TokenType::Plus,
-                        '-' => out_punct = TokenType::Minus,
-                        '(' => out_punct = TokenType::LeftParent,
-                        ')' => out_punct = TokenType::RightParent,
-                        '[' => out_punct = TokenType::LeftbBracket,
-                        ']' => out_punct = TokenType::RightBracket,
-                        _ => error(line, col, "punct"),
+                RawKind::Punct('@') => {
+                    if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("PLT")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Plt,
+                            line,
+                            col,
+                        });
+                        self.advance(3);
+                        continue;
+                    } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("PLT")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Plt,
+                            line,
+                            col,
+                        });
+                        self.advance(2);
+                        continue;
                     }
+
+                    if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("GOTPCREL")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Gotpcrel,
+                            line,
+                            col,
+                        });
+                        self.advance(3);
+                        continue;
+                    } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("GOTPCREL")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Gotpcrel,
+                            line,
+                            col,
+                        });
+                        self.advance(2);
+                        continue;
+                    }
+
+                    if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("tpoff")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Tpoff,
+                            line,
+                            col,
+                        });
+                        self.advance(3);
+                        continue;
+                    } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("tpoff")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Tpoff,
+                            line,
+                            col,
+                        });
+                        self.advance(2);
+                        continue;
+                    }
+
+                    if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("gottpoff")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Gottpoff,
+                            line,
+                            col,
+                        });
+                        self.advance(3);
+                        continue;
+                    } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("gottpoff")))
+                    {
+                        out.push(Token {
+                            token_type: TokenType::Gottpoff,
+                            line,
+                            col,
+                        });
+                        self.advance(2);
+                        continue;
+                    } else {
+                        out.push(Token {
+                            token_type: TokenType::At,
+                            line,
+                            col,
+                        });
+                        self.advance(1);
+                        continue;
+                    }
+                }
+
+                RawKind::Punct(punct) => {
+                    let out_punct = match *punct {
+                        '%' => TokenType::Percent,
+                        ',' => TokenType::Comma,
+                        '*' => TokenType::Mul,
+                        '+' => TokenType::Plus,
+                        '-' => TokenType::Minus,
+                        '(' => TokenType::LeftParent,
+                        ')' => TokenType::RightParent,
+                        '[' => TokenType::LeftBracket,
+                        ']' => TokenType::RightBracket,
+                        _ => error(line, col, "punct"),
+                    };
                     out.push(Token {
                         token_type: out_punct,
                         line,

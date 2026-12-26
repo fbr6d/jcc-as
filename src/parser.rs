@@ -1,5 +1,8 @@
+use core::panic;
+
 use crate::error;
 use crate::expression::*;
+use crate::lexer::TokenType::RightBracket;
 use crate::lexer::*;
 use crate::names::*;
 
@@ -24,6 +27,7 @@ pub enum StatementType {
 
 #[derive(Debug, PartialEq)]
 pub struct Instruction {
+    pub rep: bool,
     pub mnemonic: MnemonicName,
     pub operand_list: Vec<OperandType>,
 }
@@ -35,13 +39,65 @@ pub struct Directive {}
 pub enum OperandType {
     Register(RegisterName),
     Immediate(Immediate),
-    Memory,
+    Memory(Memory),
 }
 
 #[derive(Debug, PartialEq)]
 pub struct Immediate {
     offsetflat: bool,
     address_expr: Box<AddressExpr>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Memory {
+    pub size: Size,
+    pub fs: bool,
+    pub adress_type: MemoryAddrType,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Size {
+    None,
+    Byte,
+    Word,
+    DWord,
+    QWord,
+    XMMWord,
+    TByte,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum MemoryAddrType {
+    None,
+    BracketAddress(BracketAddress),
+    Displacement(Displacement),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct BracketAddress {
+    address_sum: AddressSum,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Displacement {
+    unary: Box<Unary>,
+    reloc_suffix_type: RelocsuffixType,
+    bracket_address: Option<BracketAddress>,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct AddressSum {
+    address_term: AddressTerm,
+    term_vec: Vec<(Sign, AddressTerm)>,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum AddressTerm {
+    None,
+    Base(RegisterName),
+    Index(RegisterName, u64),
+    Rip,
+    Displacement(Box<Unary>, RelocsuffixType),
 }
 
 #[derive(Debug, PartialEq)]
@@ -101,21 +157,884 @@ impl Parser {
         out
     }
 
-    pub fn handle_line(&mut self) {
-        if let Some(token) = self.peek(0) {
-            match &token.token_type {
-                TokenType::Label(_) => todo!(),
-                TokenType::Directive(_) => todo!(),
-                TokenType::Mnemonic(_) => todo!(),
+    pub fn handle_expr(&mut self) -> Box<Expression> {
+        let mut out = Vec::new();
+        let unary = self.handle_unary();
 
-                _ => error(token.line, token.col, "parser: invalid token"),
+        while let Some(token) = self.peek(0) {
+            match &token.token_type {
+                TokenType::Plus => {
+                    self.advance(1);
+                    out.push((Sign::Positive, self.handle_unary()));
+                }
+                TokenType::Minus => {
+                    self.advance(1);
+                    out.push((Sign::Negative, self.handle_unary()));
+                }
+                TokenType::RightParent => {
+                    self.advance(1);
+                    break;
+                }
+
+                _ => error(token.line, token.col, "parser: handle expression error"),
             }
+        }
+
+        Box::new(Expression {
+            unary,
+            expr_vec: out,
+        })
+    }
+
+    pub fn handle_atom(&mut self) -> Box<Atom> {
+        let Some(token) = self.peek(0) else { panic!() };
+
+        match &token.token_type {
+            TokenType::Int(int) => {
+                let int = *int;
+                self.advance(1);
+                Box::new(Atom::Int(int))
+            }
+            TokenType::Char(char) => {
+                let char = *char;
+                self.advance(1);
+                Box::new(Atom::Char(char))
+            }
+            TokenType::Name(name) => {
+                let name = name.to_string();
+                self.advance(1);
+                Box::new(Atom::Symbol(name.to_string()))
+            }
+            TokenType::String(name) => {
+                let name = name.to_string();
+                self.advance(1);
+                Box::new(Atom::Symbol(name.to_string()))
+            }
+            TokenType::LeftParent => {
+                self.advance(1);
+                let expr = self.handle_expr();
+                Box::new(Atom::Expression(expr))
+            }
+            _ => error(token.line, token.col, "parser: error handle atom"),
         }
     }
 
-    pub fn parse(&mut self) -> Vec<Line> {
-        self.handle_line();
+    pub fn handle_unary(&mut self) -> Box<Unary> {
+        let mut unary = Unary {
+            sign: Sign::None,
+            atom: Box::new(Atom::None),
+        };
 
-        todo!()
+        if let Some(token) = self.peek(0) {
+            match &token.token_type {
+                TokenType::Plus => {
+                    unary.sign = Sign::Positive;
+                    self.advance(1);
+                    unary.atom = self.handle_atom();
+                }
+                TokenType::Minus => {
+                    unary.sign = Sign::Negative;
+                    self.advance(1);
+                    unary.atom = self.handle_atom();
+                }
+                _ => {
+                    unary.atom = self.handle_atom();
+                }
+            }
+        }
+
+        Box::new(unary)
+    }
+
+    pub fn handle_address_expr(&mut self) -> Box<AddressExpr> {
+        let mut out = Vec::new();
+        let unary = self.handle_unary();
+
+        let Some(token) = self.peek(0) else { panic!() };
+
+        let reloc_suffix = match &token.token_type {
+            TokenType::Plt => {
+                self.advance(1);
+                RelocsuffixType::Plt
+            }
+            TokenType::Gotpcrel => {
+                self.advance(1);
+                RelocsuffixType::Gotpcrel
+            }
+            TokenType::Tpoff => {
+                self.advance(1);
+                RelocsuffixType::Tpoff
+            }
+            TokenType::Gottpoff => {
+                self.advance(1);
+                RelocsuffixType::Gottpoff
+            }
+            _ => RelocsuffixType::None,
+        };
+
+        while let Some(token) = self.peek(0) {
+            match &token.token_type {
+                TokenType::Plus => {
+                    self.advance(1);
+                    out.push((Sign::Positive, self.handle_unary()));
+                }
+                TokenType::Minus => {
+                    self.advance(1);
+                    out.push((Sign::Negative, self.handle_unary()));
+                }
+                TokenType::RightParent => {
+                    self.advance(1);
+                    break;
+                }
+
+                _ => break,
+            }
+        }
+
+        Box::new(AddressExpr {
+            unary,
+            reloc_suffix,
+            address_expr_vec: out,
+        })
+    }
+
+    pub fn handle_memory_addr_type(&mut self) -> MemoryAddrType {
+        let Some(token) = self.peek(0) else { panic!() };
+
+        match token.token_type {
+            // bracket address
+            TokenType::LeftBracket => {
+                self.advance(1);
+                MemoryAddrType::BracketAddress(self.handle_bracket_address())
+            }
+
+            // displacement
+            TokenType::Plus
+            | TokenType::Minus
+            | TokenType::Int(_)
+            | TokenType::Char(_)
+            | TokenType::Name(_)
+            | TokenType::String(_)
+            | TokenType::LeftParent => {
+                let line = token.line;
+                let col = token.col;
+                let unary = self.handle_unary();
+                let reloc_suffix_type = if let Some(token) = self.peek(0) {
+                    match &token.token_type {
+                        TokenType::Plt => {
+                            self.advance(1);
+                            RelocsuffixType::Plt
+                        }
+                        TokenType::Gotpcrel => {
+                            self.advance(1);
+                            RelocsuffixType::Gotpcrel
+                        }
+                        TokenType::Tpoff => {
+                            self.advance(1);
+                            RelocsuffixType::Tpoff
+                        }
+                        TokenType::Gottpoff => {
+                            self.advance(1);
+                            RelocsuffixType::Gottpoff
+                        }
+                        _ => RelocsuffixType::None,
+                    }
+                } else {
+                    error(line, col, "parser: handle memory addr type error")
+                };
+                let bracket_address = if let Some(token) = self.peek(0)
+                    && matches!(token.token_type, TokenType::LeftBracket)
+                {
+                    self.advance(1);
+                    Some(self.handle_bracket_address())
+                } else {
+                    None
+                };
+
+                MemoryAddrType::Displacement(Displacement {
+                    unary,
+                    reloc_suffix_type,
+                    bracket_address,
+                })
+            }
+
+            _ => MemoryAddrType::None,
+        }
+    }
+
+    pub fn handle_bracket_address(&mut self) -> BracketAddress {
+        let address_term = self.handle_address_term();
+        let mut term_vec = Vec::new();
+        let mut right_bracket = false;
+        let mut line = 0;
+        let mut col = 0;
+
+        while let Some(token) = self.peek(0) {
+            line = token.line;
+            col = token.col;
+            match &token.token_type {
+                TokenType::Plus => {
+                    self.advance(1);
+                    term_vec.push((Sign::Positive, self.handle_address_term()))
+                }
+                TokenType::Minus => {
+                    self.advance(1);
+                    term_vec.push((Sign::Negative, self.handle_address_term()))
+                }
+                TokenType::RightBracket => {
+                    right_bracket = true;
+                    self.advance(1);
+                    break;
+                }
+
+                _ => break,
+            }
+        }
+
+        if let Some(token) = self.peek(0)
+            && !matches!(token.token_type, TokenType::LE)
+        {
+            error(line, col, "parser: bracket is line end")
+        }
+
+        if !right_bracket {
+            error(line, col, "parser: expect right bracket")
+        }
+
+        BracketAddress {
+            address_sum: AddressSum {
+                address_term,
+                term_vec,
+            },
+        }
+    }
+
+    pub fn handle_address_term(&mut self) -> AddressTerm {
+        let token = self.peek(0).unwrap();
+
+        match &token.token_type {
+            TokenType::Register(reg) => {
+                if let Some(token) = self.peek(1)
+                    && matches!(token.token_type, TokenType::Mul)
+                {
+                    if let Some(token) = self.peek(2)
+                        && let TokenType::Int(int) = token.token_type
+                    {
+                        let out = AddressTerm::Index(RegisterName::from(reg), int);
+                        self.advance(3);
+                        out
+                    } else {
+                        error(token.line, token.col, "parser: handle address term error")
+                    }
+                } else {
+                    let out = AddressTerm::Base(RegisterName::from(reg));
+                    self.advance(1);
+                    out
+                }
+            }
+
+            TokenType::Name(name) if name.eq("rip") => {
+                self.advance(1);
+                AddressTerm::Rip
+            }
+
+            TokenType::Plus
+            | TokenType::Minus
+            | TokenType::Int(_)
+            | TokenType::Char(_)
+            | TokenType::Name(_)
+            | TokenType::String(_)
+            | TokenType::LeftParent => {
+                let line = token.line;
+                let col = token.col;
+                let unary = self.handle_unary();
+                let reloc_suffix_type = if let Some(token) = self.peek(0) {
+                    match token.token_type {
+                        TokenType::Plt => {
+                            self.advance(1);
+                            RelocsuffixType::Plt
+                        }
+                        TokenType::Gotpcrel => {
+                            self.advance(1);
+                            RelocsuffixType::Gotpcrel
+                        }
+                        TokenType::Tpoff => {
+                            self.advance(1);
+                            RelocsuffixType::Tpoff
+                        }
+                        TokenType::Gottpoff => {
+                            self.advance(1);
+                            RelocsuffixType::Gottpoff
+                        }
+                        _ => RelocsuffixType::None,
+                    }
+                } else {
+                    error(line, col, "parser: handle address term error")
+                };
+                AddressTerm::Displacement(unary, reloc_suffix_type)
+            }
+
+            _ => AddressTerm::None,
+        }
+    }
+
+    pub fn handle_memory(&mut self) -> Memory {
+        let mut memory = Memory {
+            size: Size::None,
+            fs: false,
+            adress_type: MemoryAddrType::None,
+        };
+
+        while let Some(token) = self.peek(0) {
+            match token.token_type {
+                TokenType::Byte => {
+                    memory.size = Size::Byte;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::Word => {
+                    memory.size = Size::Word;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::DWord => {
+                    memory.size = Size::DWord;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::QWord => {
+                    memory.size = Size::QWord;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::XmmWord => {
+                    memory.size = Size::XMMWord;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::TByte => {
+                    memory.size = Size::TByte;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+
+                TokenType::Fs => {
+                    memory.fs = true;
+                    self.advance(1);
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+
+                TokenType::Plus
+                | TokenType::Minus
+                | TokenType::Int(_)
+                | TokenType::Char(_)
+                | TokenType::Name(_)
+                | TokenType::String(_)
+                | TokenType::LeftParent => {
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+
+                TokenType::LeftBracket => {
+                    memory.adress_type = self.handle_memory_addr_type();
+                }
+                TokenType::LE => break,
+                TokenType::Comma => break,
+
+                _ => error(
+                    token.line,
+                    token.col,
+                    "parser: handle memory: invailed token",
+                ),
+            }
+        }
+
+        memory
+    }
+    pub fn is_next_exist_and_no_comma(&self) -> bool {
+        if let Some(token) = self.peek(-1)
+            && !matches!(token.token_type, TokenType::Comma)
+            && self.is_next_exist()
+        {
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn is_next_exist(&self) -> bool {
+        if let Some(token) = self.peek(0) {
+            matches!(
+                token.token_type,
+                TokenType::Register(_)
+                    | TokenType::OffsetFlat
+                    | TokenType::Plus
+                    | TokenType::Minus
+                    | TokenType::Int(_)
+                    | TokenType::Char(_)
+                    | TokenType::Name(_)
+                    | TokenType::String(_)
+                    | TokenType::LeftParent
+                    | TokenType::Byte
+                    | TokenType::Word
+                    | TokenType::DWord
+                    | TokenType::QWord
+                    | TokenType::XmmWord
+                    | TokenType::TByte
+                    | TokenType::Fs
+                    | TokenType::LeftBracket
+            )
+        } else {
+            false
+        }
+    }
+
+    pub fn handle_operand_list(&mut self) -> Vec<OperandType> {
+        let mut out = Vec::new();
+
+        'out: while let Some(token) = self.peek(0) {
+            let line = token.line;
+            let col = token.col;
+            match &token.token_type {
+                // Register
+                TokenType::Register(reg) => {
+                    let register = reg.clone();
+                    self.advance(1);
+                    out.push(OperandType::Register(RegisterName::from(&register[..])));
+                    if self.is_next_exist_and_no_comma() {
+                        error(line, col, "expect ','")
+                    }
+                }
+
+                // Immediate
+                TokenType::OffsetFlat => {
+                    out.push(OperandType::Immediate(Immediate {
+                        offsetflat: true,
+                        address_expr: self.handle_address_expr(),
+                    }));
+                    if self.is_next_exist_and_no_comma() {
+                        error(line, col, "expect ','")
+                    }
+                    self.advance(1);
+                }
+                TokenType::Plus
+                | TokenType::Minus
+                | TokenType::Int(_)
+                | TokenType::Char(_)
+                | TokenType::Name(_)
+                | TokenType::String(_)
+                | TokenType::LeftParent => {
+                    let mut index = 0;
+                    // check memory
+                    while let Some(token) = self.peek(index) {
+                        let line = token.line;
+                        let col = token.col;
+                        match &token.token_type {
+                            TokenType::Byte
+                            | TokenType::Word
+                            | TokenType::DWord
+                            | TokenType::QWord
+                            | TokenType::XmmWord
+                            | TokenType::TByte
+                            | TokenType::Fs
+                            | TokenType::LeftBracket => {
+                                let memory = self.handle_memory();
+                                match &memory.adress_type {
+                                    MemoryAddrType::None => {
+                                        error(line, col, "parser: unknown memory address type")
+                                    }
+                                    MemoryAddrType::BracketAddress(br) => {
+                                        if br.address_sum.address_term == AddressTerm::None
+                                            && br
+                                                .address_sum
+                                                .term_vec
+                                                .is_empty()
+                                        {
+                                            error(line, col, "parser: bracket address is empty")
+                                        }
+                                        for (_, term) in &br.address_sum.term_vec {
+                                            if *term == AddressTerm::None {
+                                                error(line, col, "parser: address term is empty")
+                                            }
+                                        }
+                                    }
+                                    MemoryAddrType::Displacement(dis) => {
+                                        if *dis.unary.atom == Atom::None {
+                                            error(line, col, "parser: atom is empty")
+                                        }
+                                    }
+                                }
+                                out.push(OperandType::Memory(memory));
+                                if self.is_next_exist_and_no_comma() {
+                                    error(line, col, "expect ','")
+                                }
+                                continue 'out;
+                            }
+                            _ => (),
+                        }
+                        index += 1;
+                    }
+
+                    out.push(OperandType::Immediate(Immediate {
+                        offsetflat: false,
+                        address_expr: self.handle_address_expr(),
+                    }));
+                    if self.is_next_exist_and_no_comma() {
+                        error(line, col, "expect ','")
+                    }
+                }
+
+                // Memory
+                TokenType::Byte
+                | TokenType::Word
+                | TokenType::DWord
+                | TokenType::QWord
+                | TokenType::XmmWord
+                | TokenType::TByte
+                | TokenType::Fs
+                | TokenType::LeftBracket => {
+                    let memory = self.handle_memory();
+                    match &memory.adress_type {
+                        MemoryAddrType::None => {
+                            error(line, col, "parser: unknown memory address type")
+                        }
+                        MemoryAddrType::BracketAddress(br) => {
+                            if br.address_sum.address_term == AddressTerm::None
+                                && br
+                                    .address_sum
+                                    .term_vec
+                                    .is_empty()
+                            {
+                                error(line, col, "parser: bracket address is empty")
+                            }
+                            for (_, term) in &br.address_sum.term_vec {
+                                if *term == AddressTerm::None {
+                                    error(line, col, "parser: address term is empty")
+                                }
+                            }
+                        }
+                        MemoryAddrType::Displacement(dis) => {
+                            if *dis.unary.atom == Atom::None {
+                                error(line, col, "parser: atom is empty")
+                            }
+                        }
+                    }
+                    out.push(OperandType::Memory(memory));
+                    if self.is_next_exist_and_no_comma() {
+                        error(line, col, "expect ','")
+                    }
+                }
+
+                TokenType::Comma => {
+                    if let Some(token) = self.peek(-1)
+                        && !matches!(
+                            token.token_type,
+                            TokenType::Register(_)
+                                | TokenType::OffsetFlat
+                                | TokenType::Plus
+                                | TokenType::Minus
+                                | TokenType::Int(_)
+                                | TokenType::Char(_)
+                                | TokenType::Name(_)
+                                | TokenType::LeftParent
+                                | TokenType::Byte
+                                | TokenType::Word
+                                | TokenType::DWord
+                                | TokenType::QWord
+                                | TokenType::XmmWord
+                                | TokenType::TByte
+                                | TokenType::Fs
+                                | TokenType::LeftBracket
+                                | TokenType::RightBracket
+                        )
+                    {
+                        error(token.line, token.col, "parser: expect operand")
+                    }
+                    if let Some(token) = self.peek(1)
+                        && !matches!(
+                            token.token_type,
+                            TokenType::Register(_)
+                                | TokenType::OffsetFlat
+                                | TokenType::Plus
+                                | TokenType::Minus
+                                | TokenType::Int(_)
+                                | TokenType::Char(_)
+                                | TokenType::Name(_)
+                                | TokenType::LeftParent
+                                | TokenType::Byte
+                                | TokenType::Word
+                                | TokenType::DWord
+                                | TokenType::QWord
+                                | TokenType::XmmWord
+                                | TokenType::TByte
+                                | TokenType::Fs
+                                | TokenType::LeftBracket
+                        )
+                    {
+                        error(token.line, token.col, "parser: expect operand")
+                    }
+                    self.advance(1);
+                }
+                _ => break,
+            }
+        }
+
+        out
+    }
+
+    pub fn handle_instruction(&mut self) -> Instruction {
+        let Some(token) = self.peek(0) else {
+            panic!();
+        };
+
+        if token.token_type == TokenType::Rep {
+            self.advance(1);
+            return Instruction {
+                rep: true,
+                mnemonic: MnemonicName::Movsb,
+                operand_list: Vec::new(),
+            };
+        }
+
+        let TokenType::Mnemonic(mne) = &token.token_type else {
+            error(token.line, token.col, "parser: expect mnemonic")
+        };
+        let mnemonic = MnemonicName::from(mne);
+
+        self.advance(1);
+
+        let operand_list = self.handle_operand_list();
+
+        Instruction {
+            rep: false,
+            mnemonic,
+            operand_list,
+        }
+    }
+
+    pub fn handle_line(&mut self) -> Vec<Line> {
+        let mut out_line_vec = Vec::new();
+        let mut line = Line {
+            label: Vec::new(),
+            statement: StatementType::None,
+        };
+        while let Some(token) = self.peek(0) {
+            match &token.token_type {
+                TokenType::Label(_) => {
+                    line.label = self.handle_label();
+                }
+                TokenType::Directive(_) => todo!(),
+                TokenType::Rep | TokenType::Mnemonic(_) => {
+                    line.statement = StatementType::Instruction(self.handle_instruction())
+                }
+
+                TokenType::LE => {
+                    self.advance(1);
+                    out_line_vec.push(line);
+                    line = Line {
+                        label: Vec::new(),
+                        statement: StatementType::None,
+                    };
+                }
+
+                _ => {
+                    println!("Token: {:?}", token);
+                    error(token.line, token.col, "parser: invalid token");
+                }
+            }
+        }
+
+        out_line_vec
+    }
+
+    pub fn parse(&mut self) -> Vec<Line> {
+        self.handle_line()
+    }
+
+    pub fn render_expr_vec(vec: &Vec<(Sign, Box<Unary>)>) {
+        for (sign, unary) in vec {
+            match sign {
+                Sign::Positive => print!("+ "),
+                Sign::Negative => print!("- "),
+                Sign::None => (),
+            }
+
+            Self::render_unary(unary);
+        }
+    }
+
+    pub fn render_expr(expr: &Expression) {
+        print!("( ");
+        Self::render_unary(&expr.unary);
+
+        Self::render_expr_vec(&expr.expr_vec);
+        print!(") ");
+    }
+
+    pub fn render_atom(atom: &Atom) {
+        match atom {
+            Atom::None => (),
+            Atom::Int(int) => print!("{} ", *int),
+            Atom::Char(char) => print!("{} ", *char),
+            Atom::Symbol(name) => print!("'{}' ", *name),
+            Atom::Expression(expr) => Self::render_expr(expr),
+        }
+    }
+
+    pub fn render_unary(unary: &Unary) {
+        match unary.sign {
+            Sign::Positive => print!("+ "),
+            Sign::Negative => print!("- "),
+            Sign::None => (),
+        }
+
+        Self::render_atom(&unary.atom);
+    }
+
+    pub fn render_adress_expr(address_expr: &AddressExpr) {
+        Self::render_unary(&address_expr.unary);
+
+        match address_expr.reloc_suffix {
+            RelocsuffixType::None => (),
+            RelocsuffixType::Plt => print!("@ PLT "),
+            RelocsuffixType::Gotpcrel => print!("@ GETPCREL "),
+            RelocsuffixType::Tpoff => print!("@ tpoff "),
+            RelocsuffixType::Gottpoff => print!("@ gottpoff "),
+        }
+
+        Self::render_expr_vec(&address_expr.address_expr_vec);
+    }
+
+    pub fn render_immediate(imm: &Immediate) {
+        if imm.offsetflat {
+            print!("OFFSET FLAT: ");
+        }
+        Self::render_adress_expr(&imm.address_expr);
+    }
+
+    pub fn render_memory(mem: &Memory) {
+        match mem.size {
+            Size::None => (),
+            Size::Byte => print!("BYTE PTR "),
+            Size::Word => print!("WORD PTR "),
+            Size::DWord => print!("DWORD PTR "),
+            Size::QWord => print!("QWORD PTR "),
+            Size::XMMWord => print!("XMMWORD PTR "),
+            Size::TByte => print!("TBYTE PTR "),
+        }
+
+        if mem.fs {
+            print!("fs: ");
+        }
+
+        match &mem.adress_type {
+            MemoryAddrType::BracketAddress(br) => {
+                Parser::render_address_sum(&br.address_sum);
+            }
+            MemoryAddrType::Displacement(dis) => {
+                Parser::render_unary(&dis.unary);
+
+                match dis.reloc_suffix_type {
+                    RelocsuffixType::None => (),
+                    RelocsuffixType::Plt => print!("@ PLT "),
+                    RelocsuffixType::Gotpcrel => print!("@ GETPCREL "),
+                    RelocsuffixType::Tpoff => print!("@ tpoff "),
+                    RelocsuffixType::Gottpoff => print!("@ gottpoff "),
+                }
+
+                if let Some(br) = dis.bracket_address.as_ref() {
+                    Parser::render_bracket_address(br);
+                }
+            }
+            MemoryAddrType::None => (),
+        }
+    }
+
+    pub fn render_bracket_address(bracket_address: &BracketAddress) {
+        Parser::render_address_sum(&bracket_address.address_sum);
+    }
+
+    pub fn render_address_sum(address_sum: &AddressSum) {
+        print!("[ ");
+        Parser::render_address_term(&address_sum.address_term);
+
+        for (sign, term) in &address_sum.term_vec {
+            match sign {
+                Sign::Positive => print!("+ "),
+                Sign::Negative => print!("- "),
+                Sign::None => (),
+            }
+
+            Parser::render_address_term(term);
+        }
+        print!("] ");
+    }
+
+    pub fn render_address_term(address_term: &AddressTerm) {
+        match address_term {
+            AddressTerm::Base(reg) => print!("{:?} ", reg),
+            AddressTerm::Index(reg, scale) => print!("{:?} * {} ", reg, scale),
+            AddressTerm::Rip => print!("rip "),
+            AddressTerm::Displacement(unary, rstype) => {
+                Parser::render_unary(unary);
+                match rstype {
+                    RelocsuffixType::None => (),
+                    RelocsuffixType::Plt => print!("@ PLT "),
+                    RelocsuffixType::Gotpcrel => print!("@ GETPCREL "),
+                    RelocsuffixType::Tpoff => print!("@ tpoff "),
+                    RelocsuffixType::Gottpoff => print!("@ gottpoff "),
+                }
+            }
+            AddressTerm::None => (),
+        }
+    }
+
+    pub fn render(line_vec: Vec<Line>) {
+        for (n, line) in line_vec.iter().enumerate() {
+            println!("Line {}", n + 1);
+            if !line.label.is_empty() {
+                println!("  Labels");
+                for label in &line.label {
+                    println!("    {}:", label.name);
+                }
+            }
+
+            match &line.statement {
+                StatementType::Instruction(ins) => {
+                    println!("  Instruction");
+                    print!("    Mnemonic: ");
+                    if ins.rep {
+                        print!("rep ");
+                    }
+                    println!("{:?}", ins.mnemonic);
+                    if !ins.operand_list.is_empty() {
+                        println!("  Operands");
+
+                        for (n, operand) in ins
+                            .operand_list
+                            .iter()
+                            .enumerate()
+                        {
+                            match operand {
+                                OperandType::Register(reg) => {
+                                    println!("    {}: Reg) {:?}", n + 1, reg);
+                                }
+                                OperandType::Immediate(imm) => {
+                                    print!("    {}: Imm) ", n + 1);
+                                    Self::render_immediate(imm);
+                                    println!();
+                                }
+                                OperandType::Memory(memory) => {
+                                    print!("    {}: Mem) ", n + 1);
+                                    Self::render_memory(memory);
+                                    println!();
+                                }
+                            }
+                        }
+                    }
+                }
+                StatementType::Directive(dir) => todo!(),
+                StatementType::None => continue,
+            }
+        }
     }
 }

@@ -22,7 +22,7 @@ fn get_source() -> &'static str {
     SOURCE_TEXT.get().unwrap()
 }
 
-fn error(line: usize, col: usize, str: &str) {
+fn error(line: usize, col: usize, str: &str) -> ! {
     let padding = " ".repeat(col - 1);
 
     eprintln!("{line}:{col} {str}");
@@ -42,11 +42,14 @@ fn error(line: usize, col: usize, str: &str) {
 
 fn main() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
-
-    init_source(
-        &dir.join("test.s")
-            .to_string_lossy(),
-    );
+    let path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| {
+            dir.join("test.txt")
+                .to_string_lossy()
+                .into_owned()
+        });
+    init_source(&path);
 
     let original = get_source().to_string();
 
@@ -54,17 +57,24 @@ fn main() {
 
     let lexemes = tokenizer.tokenize();
 
-    for lexeme in lexemes {
-        println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
-    }
-
-    // let mut lexer = lexer::Lexer::from(lexemes);
-    // let tokens = lexer.lex();
-
-    // for token in tokens {
-    //     println!("{:04}:{:03}    {}", token.line, token.col, token.token_type);
+    // for lexeme in lexemes {
+    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
     // }
 
-    // let mut parser = parser::Parser::from(tokens);
-    // let lines = parser.parse();
+    let mut lexer = lexer::Lexer::from(lexemes);
+    let tokens = lexer.lex();
+
+    for token in &tokens {
+        println!(
+            "{:04}:{:03}    {:?}",
+            token.line, token.col, token.token_type
+        );
+    }
+
+    let mut parser = parser::Parser::from(tokens);
+    let lines = parser.parse();
+
+    println!("{:#?}", lines);
+
+    parser::Parser::render(lines);
 }
