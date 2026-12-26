@@ -1,1 +1,1 @@
-comisd	xmm0, QWORD PTR .LC0[rip+]
+.globl "hello", world

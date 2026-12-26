@@ -2,9 +2,9 @@ use core::panic;
 
 use crate::error;
 use crate::expression::*;
-use crate::lexer::TokenType::RightBracket;
 use crate::lexer::*;
 use crate::names::*;
+use crate::tokenizer::Float;
 
 #[derive(Debug, PartialEq)]
 pub struct Line {
@@ -33,7 +33,41 @@ pub struct Instruction {
 }
 
 #[derive(Debug, PartialEq)]
-pub struct Directive {}
+pub struct Directive {
+    directive: DirectiveName,
+    directive_type: DirectiveType,
+}
+
+#[derive(Debug, PartialEq)]
+pub enum DirectiveType {
+    NoArgument,
+    Data(Vec<Box<Expression>>),
+    Symbol(Vec<String>),
+    String(Vec<String>),
+    Float(Vec<Float>),
+    IntelSyntax,
+    Section(Section),
+    Type(String, Type),
+    Size(String, Expression),
+    Set(String, Expression),
+    Comm(String, Expression, Option<Expression>),
+    Align(Expression, Option<Expression>, Option<Expression>),
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Type {
+    symbol: char,
+    name: String,
+}
+
+#[derive(Debug, PartialEq)]
+pub struct Section {
+    symbol: String,
+    name_vec: Vec<String>,
+    string: Option<String>,
+    type_: Option<Type>,
+    expression: Option<Expression>,
+}
 
 #[derive(Debug, PartialEq)]
 pub enum OperandType {
@@ -140,6 +174,11 @@ impl Parser {
         Some(self.index)
     }
 
+    fn cur(&self) -> &Token {
+        self.peek(0)
+            .expect("parser: can't peek token")
+    }
+
     pub fn handle_label(&mut self) -> Vec<Label> {
         let mut out = Vec::new();
 
@@ -190,6 +229,7 @@ impl Parser {
                         error(line, col, "parser: pair error");
                     }
                 }
+                TokenType::Comma | TokenType::LE => break,
 
                 _ => error(token.line, token.col, "parser: handle expression error"),
             }
@@ -959,6 +999,149 @@ impl Parser {
         }
     }
 
+    pub fn handle_expr_list(&mut self) -> Vec<Box<Expression>> {
+        let mut out = Vec::new();
+
+        let expr = self.handle_expr();
+        out.push(expr);
+        if let Some(token) = self.peek(0)
+            && matches!(token.token_type, TokenType::Comma)
+        {
+            self.advance(1);
+            out.append(&mut self.handle_expr_list());
+        }
+        out
+    }
+
+    pub fn is_symbol(&self, string: &str) -> bool {
+        if !(string.starts_with(['.', '_', '$'])
+            || string
+                .chars()
+                .next()
+                .unwrap()
+                .is_ascii_alphabetic())
+        {
+            return false;
+        }
+        for chr in string.chars() {
+            if !(chr.is_ascii_alphabetic()
+                || chr.is_ascii_digit()
+                || matches!(chr, '.' | '_' | '$'))
+            {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub fn handle_symbol_list(&mut self) -> Vec<String> {
+        let mut out = Vec::new();
+
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name,
+            TokenType::String(string) => {
+                if self.is_symbol(string) {
+                    string
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+
+        out.push(symbol.clone());
+        self.advance(1);
+        if TokenType::Comma == self.cur().token_type {
+            self.advance(1);
+            out.append(&mut self.handle_symbol_list());
+        }
+
+        out
+    }
+
+    pub fn handle_string_list(&mut self) -> Vec<String> {
+        let mut out = Vec::new();
+
+        let string = match &self.cur().token_type {
+            TokenType::String(string) => string,
+            _ => error(self.cur().line, self.cur().col, "parser: expect string"),
+        };
+
+        out.push(string.clone());
+        self.advance(1);
+        if TokenType::Comma == self.cur().token_type {
+            self.advance(1);
+            out.append(&mut self.handle_symbol_list());
+        }
+
+        out
+    }
+    pub fn handle_directive(&mut self) -> Directive {
+        let TokenType::Directive(dir_str) = &self
+            .peek(0)
+            .unwrap()
+            .token_type
+        else {
+            panic!()
+        };
+        let directive = DirectiveName::from(dir_str);
+
+        match &directive {
+            DirectiveName::Text | DirectiveName::Data | DirectiveName::Bss => Directive {
+                directive,
+                directive_type: DirectiveType::NoArgument,
+            },
+
+            DirectiveName::Byte
+            | DirectiveName::Short
+            | DirectiveName::Value
+            | DirectiveName::Long
+            | DirectiveName::Quad
+            | DirectiveName::Zero => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::Data(self.handle_expr_list()),
+                }
+            }
+
+            DirectiveName::Globl
+            | DirectiveName::Local
+            | DirectiveName::Weak
+            | DirectiveName::Hidden
+            | DirectiveName::Protected
+            | DirectiveName::Internal => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::Symbol(self.handle_symbol_list()),
+                }
+            }
+
+            DirectiveName::Ascii
+            | DirectiveName::Asciz
+            | DirectiveName::String
+            | DirectiveName::File
+            | DirectiveName::Ident => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::String(self.handle_string_list()),
+                }
+            }
+
+            DirectiveName::Float | DirectiveName::Double => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::Float(self.handle_float_list()),
+                }
+            }
+
+            _ => todo!(),
+        }
+    }
+
     pub fn handle_line(&mut self) -> Vec<Line> {
         let mut out_line_vec = Vec::new();
         let mut line = Line {
@@ -970,7 +1153,9 @@ impl Parser {
                 TokenType::Label(_) => {
                     line.label = self.handle_label();
                 }
-                TokenType::Directive(_) => todo!(),
+                TokenType::Directive(_) => {
+                    line.statement = StatementType::Directive(self.handle_directive())
+                }
                 TokenType::Rep | TokenType::Mnemonic(_) => {
                     line.statement = StatementType::Instruction(self.handle_instruction())
                 }
