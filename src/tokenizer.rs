@@ -355,6 +355,11 @@ impl Tokenizer {
 
                 '\'' => {
                     if let Some(chr_char) = self.peek(1)
+                        && *chr_char == '\n'
+                    {
+                        error(self.line, col, "tokenizer: line end")
+                    }
+                    if let Some(chr_char) = self.peek(1)
                         && *chr_char == '\\'
                     {
                         if let Some(escaped_start) = self.peek(2) {

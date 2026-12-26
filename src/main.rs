@@ -1,3 +1,4 @@
+mod assembler;
 mod consts;
 mod expression;
 mod lexer;

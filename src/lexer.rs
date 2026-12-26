@@ -174,6 +174,7 @@ impl Lexer {
 
     pub fn lex(&mut self) -> Vec<Token> {
         let mut out = Vec::new();
+        let mut first = true;
 
         while let Some(lexeme) = self.peek(0) {
             let line = lexeme.line;
@@ -202,63 +203,98 @@ impl Lexer {
                         }
                     } else {
                         if DIRECTIVES.contains(&&ident[..]) {
-                            if ident.eq(".text") || ident.eq(".data") || ident.eq(".bss") {
-                                out.push(Token {
-                                    token_type: TokenType::Directive(ident.to_string()),
-                                    line,
-                                    col,
-                                });
-                                self.advance(1);
-                                continue;
-                            } else if self.check_rs() {
-                                if ident.eq(".intel_syntax") {
-                                    if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(s) if s.eq("noprefix")))
-                                    {
-                                        out.push(Token {
-                                            token_type: TokenType::Directive(
-                                                ".intel_syntax".to_string(),
-                                            ),
-                                            line,
-                                            col,
-                                        });
-                                        self.advance(3);
-                                        continue;
-                                    } else {
-                                        error(line, col, "lexer: expect 'noprefix'");
-                                    }
-                                } else {
+                            if first {
+                                if ident.eq(".text") || ident.eq(".data") || ident.eq(".bss") {
                                     out.push(Token {
                                         token_type: TokenType::Directive(ident.to_string()),
                                         line,
                                         col,
                                     });
-                                    self.advance(2);
+                                    first = false;
+                                    self.advance(1);
                                     continue;
+                                } else if self.check_rs() {
+                                    if ident.eq(".intel_syntax") {
+                                        if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(s) if s.eq("noprefix")))
+                                        {
+                                            out.push(Token {
+                                                token_type: TokenType::Directive(
+                                                    ".intel_syntax".to_string(),
+                                                ),
+                                                line,
+                                                col,
+                                            });
+                                            first = false;
+                                            self.advance(3);
+                                            continue;
+                                        } else {
+                                            error(line, col, "lexer: expect 'noprefix'");
+                                        }
+                                    } else {
+                                        out.push(Token {
+                                            token_type: TokenType::Directive(ident.to_string()),
+                                            line,
+                                            col,
+                                        });
+                                        first = false;
+                                        self.advance(2);
+                                        continue;
+                                    }
+                                } else {
+                                    error(
+                                        line,
+                                        col,
+                                        "lexer: directives: cannot find required space",
+                                    );
                                 }
                             } else {
-                                error(line, col, "lexer: cannot find required space");
-                            }
-                        } else if MNEMONICS.contains(&&ident[..]) {
-                            if NO_OPERAND_MNEMONICS.contains(&&ident[..]) {
                                 out.push(Token {
-                                    token_type: TokenType::Mnemonic(ident.to_string()),
+                                    token_type: TokenType::Name(ident.to_string()),
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(1);
                                 continue;
-                            } else {
-                                if self.check_rs() {
+                            }
+                        } else if MNEMONICS.contains(&&ident[..]) {
+                            if first {
+                                if NO_OPERAND_MNEMONICS.contains(&&ident[..]) {
                                     out.push(Token {
                                         token_type: TokenType::Mnemonic(ident.to_string()),
                                         line,
                                         col,
                                     });
-                                    self.advance(2);
+                                    first = false;
+                                    self.advance(1);
                                     continue;
                                 } else {
-                                    error(line, col, "lexer: cannot find required space");
+                                    if self.check_rs() {
+                                        out.push(Token {
+                                            token_type: TokenType::Mnemonic(ident.to_string()),
+                                            line,
+                                            col,
+                                        });
+                                        first = false;
+                                        self.advance(2);
+                                        continue;
+                                    } else {
+                                        error(
+                                            line,
+                                            col,
+                                            "lexer: mnemonics: cannot find required space",
+                                        );
+                                    }
                                 }
+                            } else {
+                                out.push(Token {
+                                    token_type: TokenType::Name(ident.to_string()),
+                                    line,
+                                    col,
+                                });
+                                first = false;
+                                self.advance(1);
+                                continue;
                             }
                         } else if REGISTERS.contains(&&ident[..]) {
                             out.push(Token {
@@ -266,6 +302,7 @@ impl Lexer {
                                 line,
                                 col,
                             });
+                            first = false;
                             self.advance(1);
                             continue;
                         } else if ident.eq("rep") {
@@ -276,6 +313,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -289,6 +327,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -302,6 +341,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -315,6 +355,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -328,6 +369,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -341,6 +383,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -354,6 +397,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else {
@@ -367,6 +411,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(3);
                                 continue;
                             } else if matches!(self.peek(1), Some(lex) if matches!(lex.rawkind, RawKind::Punct(punct) if punct == ':'))
@@ -376,6 +421,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(2);
                                 continue;
                             } else {
@@ -390,6 +436,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(4);
                                 continue;
                             } else if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("FLAT")))
@@ -400,6 +447,7 @@ impl Lexer {
                                     line,
                                     col,
                                 });
+                                first = false;
                                 self.advance(5);
                                 continue;
                             } else {
@@ -411,6 +459,7 @@ impl Lexer {
                                 line,
                                 col,
                             });
+                            first = false;
                             self.advance(1);
                             continue;
                         }
@@ -475,6 +524,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     }
@@ -486,6 +536,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     } else if char.eq("\\t") {
@@ -494,6 +545,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     } else if char.eq("\\r") {
@@ -502,6 +554,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     } else if char.eq("\\\\") {
@@ -510,6 +563,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     } else if char.eq("\\\"") {
@@ -518,6 +572,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     }
@@ -544,6 +599,7 @@ impl Lexer {
                                 line,
                                 col,
                             });
+                            first = false;
                         } else {
                             let chr = char::from_u32(
                                 u32::from_str_radix(
@@ -565,6 +621,7 @@ impl Lexer {
                                 line,
                                 col,
                             });
+                            first = false;
                         }
                     } else {
                         out.push(Token {
@@ -577,6 +634,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                     }
                     self.advance(1);
                 }
@@ -587,6 +645,7 @@ impl Lexer {
                         line,
                         col,
                     });
+                    first = false;
                     self.advance(1);
                 }
 
@@ -596,6 +655,7 @@ impl Lexer {
                         line,
                         col,
                     });
+                    first = false;
                     self.advance(1);
                 }
 
@@ -607,6 +667,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(3);
                         continue;
                     } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("PLT")))
@@ -616,6 +677,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(2);
                         continue;
                     }
@@ -627,6 +689,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(3);
                         continue;
                     } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("GOTPCREL")))
@@ -636,6 +699,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(2);
                         continue;
                     }
@@ -647,6 +711,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(3);
                         continue;
                     } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("tpoff")))
@@ -656,6 +721,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(2);
                         continue;
                     }
@@ -667,6 +733,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(3);
                         continue;
                     } else if matches!(self.peek(1), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(ident) if ident.eq("gottpoff")))
@@ -676,6 +743,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(2);
                         continue;
                     } else {
@@ -684,6 +752,7 @@ impl Lexer {
                             line,
                             col,
                         });
+                        first = false;
                         self.advance(1);
                         continue;
                     }
@@ -707,6 +776,7 @@ impl Lexer {
                         line,
                         col,
                     });
+                    first = false;
                     self.advance(1);
                 }
 
@@ -724,6 +794,7 @@ impl Lexer {
                 }
 
                 RawKind::LE => {
+                    first = true;
                     if !out.is_empty() {
                         if !matches!(out.last().unwrap().token_type, TokenType::LE) {
                             out.push(Token {

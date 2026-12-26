@@ -936,6 +936,7 @@ impl Parser {
                                 | TokenType::Int(_)
                                 | TokenType::Char(_)
                                 | TokenType::Name(_)
+                                | TokenType::String(_)
                                 | TokenType::LeftParent
                                 | TokenType::Byte
                                 | TokenType::Word
@@ -946,8 +947,13 @@ impl Parser {
                                 | TokenType::Fs
                                 | TokenType::LeftBracket
                                 | TokenType::RightBracket
+                                | TokenType::Tpoff
+                                | TokenType::Gotpcrel
+                                | TokenType::Plt
+                                | TokenType::Gottpoff
                         )
                     {
+                        println!("{:?}", token);
                         error(token.line, token.col, "parser: expect operand")
                     }
                     if let Some(token) = self.peek(1)
@@ -960,6 +966,7 @@ impl Parser {
                                 | TokenType::Int(_)
                                 | TokenType::Char(_)
                                 | TokenType::Name(_)
+                                | TokenType::String(_)
                                 | TokenType::LeftParent
                                 | TokenType::Byte
                                 | TokenType::Word
@@ -971,6 +978,7 @@ impl Parser {
                                 | TokenType::LeftBracket
                         )
                     {
+                        println!("{:?}", token);
                         error(token.line, token.col, "parser: expect operand")
                     }
                     self.advance(1);
@@ -1162,6 +1170,9 @@ impl Parser {
             name_vec = self.handle_name_vec();
         }
 
+        let mut type_ = None;
+        let mut expression = None;
+
         let string = if matches!(self.cur().token_type, TokenType::Comma) {
             self.advance(1);
             if let TokenType::String(string) = &self.cur().token_type {
@@ -1174,8 +1185,6 @@ impl Parser {
         } else {
             None
         };
-
-        let mut type_ = None;
 
         if matches!(self.cur().token_type, TokenType::Comma) {
             self.advance(1);
@@ -1204,11 +1213,9 @@ impl Parser {
                     error(self.cur().line, self.cur().col, "parser: expect name")
                 }
             } else {
-                None
+                error(self.cur().line, self.cur().col, "parser: expect name")
             };
         }
-
-        let mut expression = None;
 
         if matches!(self.cur().token_type, TokenType::Comma) {
             self.advance(1);
@@ -1295,6 +1302,225 @@ impl Parser {
         DirectiveType::Type(symbol, type_.unwrap())
     }
 
+    pub fn handle_size(&mut self) -> DirectiveType {
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name.clone(),
+            TokenType::String(str) => {
+                if self.is_symbol(str) {
+                    str.clone()
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            TokenType::Directive(string) => string.clone(),
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+        self.advance(1);
+
+        let mut expression = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression = Some(*self.handle_expr());
+            if expression
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                expression = None;
+            }
+        }
+
+        if expression.is_none() {
+            error(self.cur().line, self.cur().col, "parser: expect expression")
+        }
+
+        DirectiveType::Size(symbol, expression.unwrap())
+    }
+
+    pub fn handle_set(&mut self) -> DirectiveType {
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name.clone(),
+            TokenType::String(str) => {
+                if self.is_symbol(str) {
+                    str.clone()
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            TokenType::Directive(string) => string.clone(),
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+        self.advance(1);
+
+        let mut expression = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression = Some(*self.handle_expr());
+            if expression
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                expression = None;
+            }
+        }
+
+        if expression.is_none() {
+            error(self.cur().line, self.cur().col, "parser: expect expression")
+        }
+
+        DirectiveType::Set(symbol, expression.unwrap())
+    }
+
+    pub fn handle_comm(&mut self) -> DirectiveType {
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name.clone(),
+            TokenType::String(str) => {
+                if self.is_symbol(str) {
+                    str.clone()
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            TokenType::Directive(string) => string.clone(),
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+        self.advance(1);
+
+        let mut expression = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression = Some(*self.handle_expr());
+            if expression
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                expression = None;
+            }
+        }
+
+        if expression.is_none() {
+            error(self.cur().line, self.cur().col, "parser: expect expression")
+        }
+
+        let mut expression2 = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression2 = Some(*self.handle_expr());
+            if expression2
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression2
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                error(self.cur().line, self.cur().col, "parser: expect expression")
+            }
+        }
+
+        DirectiveType::Comm(symbol, expression.unwrap(), expression2)
+    }
+
+    pub fn handle_align(&mut self) -> DirectiveType {
+        let mut expression;
+
+        expression = Some(*self.handle_expr());
+        if expression
+            .as_ref()
+            .unwrap()
+            .unary
+            .atom
+            == Box::new(Atom::None)
+            && expression
+                .as_ref()
+                .unwrap()
+                .expr_vec
+                .is_empty()
+        {
+            expression = None;
+        }
+
+        if expression.is_none() {
+            error(self.cur().line, self.cur().col, "parser: expect expression")
+        }
+
+        let mut expression2 = None;
+        let mut expression3 = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            if !matches!(self.cur().token_type, TokenType::Comma | TokenType::LE) {
+                expression2 = Some(*self.handle_expr());
+                if expression2
+                    .as_ref()
+                    .unwrap()
+                    .unary
+                    .atom
+                    == Box::new(Atom::None)
+                    && expression2
+                        .as_ref()
+                        .unwrap()
+                        .expr_vec
+                        .is_empty()
+                {
+                    self.advance(1);
+                    expression2 = None;
+                }
+            }
+        }
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression3 = Some(*self.handle_expr());
+            if expression3
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression3
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                expression3 = None;
+            }
+        }
+
+        DirectiveType::Align(expression.unwrap(), expression2, expression3)
+    }
     pub fn handle_directive(&mut self) -> Directive {
         let TokenType::Directive(dir_str) = &self
             .peek(0)
@@ -1384,6 +1610,37 @@ impl Parser {
                 }
             }
 
+            DirectiveName::Size => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_size(),
+                }
+            }
+
+            DirectiveName::Set => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_set(),
+                }
+            }
+
+            DirectiveName::Comm => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_comm(),
+                }
+            }
+
+            DirectiveName::P2align | DirectiveName::Balign | DirectiveName::Align => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_align(),
+                }
+            }
             _ => todo!(),
         }
     }

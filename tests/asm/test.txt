@@ -1,1 +1,5 @@
-.section .rodata.cst8,"aM",@progbits,8
+.text
+.globl main
+main:
+  mov eax, 42
+  ret
