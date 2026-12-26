@@ -1,1 +1,1 @@
-.globl "hello", world
+.section .rodata.cst8,"aM",@progbits,8

@@ -141,6 +141,10 @@ impl Tokenizer {
         let mut index = 0;
         let mut start = index;
 
+        if string.matches(".").count() > 1 {
+            return None;
+        }
+
         while let Some(chr) = Tokenizer::str_to_char(string, index)
             && chr.is_ascii_digit()
         {

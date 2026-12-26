@@ -1,6 +1,7 @@
 use core::panic;
 
 use crate::error;
+use crate::expression;
 use crate::expression::*;
 use crate::lexer::*;
 use crate::names::*;
@@ -44,7 +45,7 @@ pub enum DirectiveType {
     Data(Vec<Box<Expression>>),
     Symbol(Vec<String>),
     String(Vec<String>),
-    Float(Vec<Float>),
+    Float(Vec<(Sign, Number)>),
     IntelSyntax,
     Section(Section),
     Type(String, Type),
@@ -52,6 +53,12 @@ pub enum DirectiveType {
     Set(String, Expression),
     Comm(String, Expression, Option<Expression>),
     Align(Expression, Option<Expression>, Option<Expression>),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum Number {
+    Int(u64),
+    Float(Float),
 }
 
 #[derive(Debug, PartialEq)]
@@ -269,6 +276,12 @@ impl Parser {
                 self.parent_vec.push('(');
                 self.advance(1);
                 let expr = self.handle_expr();
+                if let Some(token) = self.peek(-1)
+                    && matches!(token.token_type, TokenType::RightParent)
+                {
+                } else {
+                    error(self.cur().line, self.cur().col, "'(' not closed")
+                };
                 Box::new(Atom::Expression(expr))
             }
             _ => error(token.line, token.col, "parser: error handle atom"),
@@ -1071,11 +1084,217 @@ impl Parser {
         self.advance(1);
         if TokenType::Comma == self.cur().token_type {
             self.advance(1);
-            out.append(&mut self.handle_symbol_list());
+            out.append(&mut self.handle_string_list());
         }
 
         out
     }
+
+    pub fn handle_float_list(&mut self) -> Vec<(Sign, Number)> {
+        let mut out = Vec::new();
+
+        let mut sign = Sign::None;
+
+        match &self.cur().token_type {
+            TokenType::Plus => {
+                sign = Sign::Positive;
+                self.advance(1);
+            }
+            TokenType::Minus => {
+                sign = Sign::Negative;
+                self.advance(1);
+            }
+            _ => (),
+        };
+
+        let number = match &self.cur().token_type {
+            TokenType::Int(int) => Number::Int(*int),
+            TokenType::Float(float) => Number::Float(float.clone()),
+            _ => error(self.cur().line, self.cur().col, "parser: expect number"),
+        };
+
+        out.push((sign, number));
+
+        self.advance(1);
+        if TokenType::Comma == self.cur().token_type {
+            self.advance(1);
+            out.append(&mut self.handle_float_list());
+        }
+
+        out
+    }
+
+    pub fn handle_name_vec(&mut self) -> Vec<String> {
+        let mut out = Vec::new();
+        loop {
+            if self.cur().token_type == TokenType::Minus {
+                self.advance(1);
+                if let TokenType::Name(name) = &self.cur().token_type {
+                    out.push(name.clone());
+                    self.advance(1);
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect name");
+                }
+            } else {
+                break;
+            }
+        }
+        out
+    }
+
+    pub fn handle_section(&mut self) -> DirectiveType {
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name.clone(),
+            TokenType::String(str) => {
+                if self.is_symbol(str) {
+                    str.clone()
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            TokenType::Directive(string) => string.clone(),
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+        self.advance(1);
+
+        let mut name_vec = Vec::new();
+        if self.cur().token_type == TokenType::Minus {
+            name_vec = self.handle_name_vec();
+        }
+
+        let string = if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            if let TokenType::String(string) = &self.cur().token_type {
+                let string = string.clone();
+                self.advance(1);
+                Some(string)
+            } else {
+                error(self.cur().line, self.cur().col, "parser: expect name")
+            }
+        } else {
+            None
+        };
+
+        let mut type_ = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            type_ = if matches!(self.cur().token_type, TokenType::At) {
+                self.advance(1);
+                if let TokenType::Name(name) = &self.cur().token_type {
+                    let out = Some(Type {
+                        symbol: '@',
+                        name: name.clone(),
+                    });
+                    self.advance(1);
+                    out
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect name")
+                }
+            } else if matches!(self.cur().token_type, TokenType::Percent) {
+                self.advance(1);
+                if let TokenType::Name(name) = &self.cur().token_type {
+                    let out = Some(Type {
+                        symbol: '%',
+                        name: name.clone(),
+                    });
+                    self.advance(1);
+                    out
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect name")
+                }
+            } else {
+                None
+            };
+        }
+
+        let mut expression = None;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            expression = Some(*self.handle_expr());
+            if expression
+                .as_ref()
+                .unwrap()
+                .unary
+                .atom
+                == Box::new(Atom::None)
+                && expression
+                    .as_ref()
+                    .unwrap()
+                    .expr_vec
+                    .is_empty()
+            {
+                expression = None;
+            }
+        }
+
+        DirectiveType::Section(Section {
+            symbol,
+            name_vec,
+            string,
+            type_,
+            expression,
+        })
+    }
+
+    pub fn handle_type(&mut self) -> DirectiveType {
+        let symbol = match &self.cur().token_type {
+            TokenType::Name(name) => name.clone(),
+            TokenType::String(str) => {
+                if self.is_symbol(str) {
+                    str.clone()
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                }
+            }
+            TokenType::Directive(string) => string.clone(),
+            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+        };
+        self.advance(1);
+
+        let type_;
+
+        if matches!(self.cur().token_type, TokenType::Comma) {
+            self.advance(1);
+            type_ = if matches!(self.cur().token_type, TokenType::At) {
+                self.advance(1);
+                if let TokenType::Name(name) = &self.cur().token_type {
+                    let out = Some(Type {
+                        symbol: '@',
+                        name: name.clone(),
+                    });
+                    self.advance(1);
+                    out
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect name")
+                }
+            } else if matches!(self.cur().token_type, TokenType::Percent) {
+                self.advance(1);
+                if let TokenType::Name(name) = &self.cur().token_type {
+                    let out = Some(Type {
+                        symbol: '%',
+                        name: name.clone(),
+                    });
+                    self.advance(1);
+                    out
+                } else {
+                    error(self.cur().line, self.cur().col, "parser: expect name")
+                }
+            } else {
+                None
+            };
+        } else {
+            error(self.cur().line, self.cur().col, "parser: expect comma")
+        }
+
+        if type_.is_none() {
+            error(self.cur().line, self.cur().col, "parser: expect type");
+        }
+
+        DirectiveType::Type(symbol, type_.unwrap())
+    }
+
     pub fn handle_directive(&mut self) -> Directive {
         let TokenType::Directive(dir_str) = &self
             .peek(0)
@@ -1087,10 +1306,13 @@ impl Parser {
         let directive = DirectiveName::from(dir_str);
 
         match &directive {
-            DirectiveName::Text | DirectiveName::Data | DirectiveName::Bss => Directive {
-                directive,
-                directive_type: DirectiveType::NoArgument,
-            },
+            DirectiveName::Text | DirectiveName::Data | DirectiveName::Bss => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::NoArgument,
+                }
+            }
 
             DirectiveName::Byte
             | DirectiveName::Short
@@ -1135,6 +1357,30 @@ impl Parser {
                 Directive {
                     directive,
                     directive_type: DirectiveType::Float(self.handle_float_list()),
+                }
+            }
+
+            DirectiveName::IntelSyntax => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: DirectiveType::IntelSyntax,
+                }
+            }
+
+            DirectiveName::Section => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_section(),
+                }
+            }
+
+            DirectiveName::Type => {
+                self.advance(1);
+                Directive {
+                    directive,
+                    directive_type: self.handle_type(),
                 }
             }
 
