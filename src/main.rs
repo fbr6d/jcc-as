@@ -6,6 +6,7 @@ mod names;
 mod parser;
 mod tokenizer;
 
+use std::process::exit;
 use std::sync::OnceLock;
 use std::{fs, io};
 
@@ -41,12 +42,18 @@ fn error(line: usize, col: usize, str: &str) -> ! {
     std::process::exit(1);
 }
 
+fn default_error(str: &str, exit_code: i32) -> ! {
+    eprintln!("{str}");
+
+    std::process::exit(exit_code);
+}
+
 fn main() -> io::Result<()> {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| {
-            dir.join("test.txt")
+            dir.join("in.s")
                 .to_string_lossy()
                 .into_owned()
         });
@@ -85,6 +92,6 @@ fn main() -> io::Result<()> {
     // parser::Parser::render(lines);
 
     let mut assembler = assembler::Assembler::from(lines);
-    let stream = assembler.assemble();
-    fs::write("test.o", stream)
+    let stream = assembler.handle_line();
+    fs::write("out.o", stream)
 }

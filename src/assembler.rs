@@ -1,4 +1,4 @@
-use crate::parser::*;
+use crate::{names::MnemonicName, parser::*};
 
 #[derive(Debug, PartialEq)]
 pub struct Assembler {
@@ -16,6 +16,26 @@ pub struct Assembler {
     pub rela_text: Vec<u8>,
     pub shstrtab: Vec<u8>,
     pub section_header_table: Vec<u8>,
+
+    pub padding: usize,
+}
+
+mod size {
+    pub const ELF_HEADER: usize = 64;
+    pub const SHSTRTAB: usize = 28;
+    pub const SECTION_HEADER_TABLE: usize = 64;
+}
+
+mod sh_type {
+    pub const PROGBITS: u32 = 1;
+    pub const NOBITS: u32 = 8;
+    pub const STARTAB: u32 = 3;
+}
+
+mod sh_flags {
+    pub const W: u64 = 1;
+    pub const A: u64 = 2;
+    pub const X: u64 = 4;
 }
 
 pub fn gen_elf_header(e_shoff: u64, e_shnum: u16, e_shstrndx: u16) -> Vec<u8> {
@@ -67,34 +87,137 @@ pub fn gen_section_header_table(
     stream
 }
 
+pub fn overwrite(index: usize, target: &mut [u8], source: &[u8]) {
+    target[index..index + source.len()].copy_from_slice(source);
+}
+
 impl Assembler {
     pub fn from(lines: Vec<Line>) -> Self {
         Self {
             lines,
             bytestream: Vec::new(),
             index: 0,
+            elf_header: Vec::new(),
+            text: Vec::new(),
+            data: Vec::new(),
+            symtab: Vec::new(),
+            strtab: Vec::new(),
+            rela_text: Vec::new(),
+            shstrtab: Vec::new(),
+            section_header_table: Vec::new(),
+            padding: 0,
         }
+    }
+
+    pub fn hanle_instruction(&mut self, mnemonic: &MnemonicName, operand_list: &Vec<OperandType>) {
+        match mnemonic {
+            MnemonicName::Nop => {
+                self.text.extend([0x90u8]);
+            }
+            MnemonicName::Ret => {
+                self.text.extend([0xC3u8]);
+            }
+            _ => (),
+        }
+    }
+
+    pub fn handle_line(&mut self) -> Vec<u8> {
+        for line in std::mem::take(&mut self.lines) {
+            let label = &line.label;
+            let statement = &line.statement;
+
+            match statement {
+                StatementType::Instruction(instruction) => {
+                    if instruction.rep {
+                    } else {
+                        let mnemonic = &instruction.mnemonic;
+                        let operand_list = &instruction.operand_list;
+                        self.hanle_instruction(mnemonic, operand_list);
+                    }
+                }
+                StatementType::Directive(directive) => {}
+                StatementType::None => {}
+            }
+        }
+
+        self.assemble()
     }
 
     pub fn assemble(&mut self) -> Vec<u8> {
         let mut out_stream = Vec::new();
-        let header = gen_elf_header(96, 5, 4);
-        out_stream.extend(header);
 
-        let text = vec![0x90u8, 0xc3u8];
-        out_stream.extend(text);
+        self.shstrtab
+            .extend(b"\0.shstrtab\0.text\0.data\0.bss\0");
 
-        let shstrtab = b"\0.shstrtab\0.text\0.data\0.bss\0";
-        out_stream.extend(shstrtab);
+        self.elf_header = vec![0x00u8; size::ELF_HEADER];
+        let mut e_shoff = 0;
 
-        let zero_padding = vec![0x00u8, 0x00u8];
-        out_stream.extend(zero_padding);
+        out_stream.extend(&self.elf_header);
+        e_shoff += self.elf_header.len();
 
+        out_stream.extend(&self.text);
+        e_shoff += self.text.len();
+
+        out_stream.extend(&self.data);
+        e_shoff += self.data.len();
+
+        out_stream.extend(&self.shstrtab);
+        e_shoff += self.shstrtab.len();
+
+        let padding_first = if e_shoff % 8 == 0 { 0 } else { 8 - e_shoff % 8 };
+        out_stream.extend(gen_zero_padding(padding_first));
+        e_shoff += padding_first;
+
+        // NULL
         out_stream.extend(gen_section_header_table(0, 0, 0, 0, 0, 0));
-        out_stream.extend(gen_section_header_table(11, 1, 6, 64, 2, 1));
-        out_stream.extend(gen_section_header_table(17, 1, 3, 66, 0, 1));
-        out_stream.extend(gen_section_header_table(23, 8, 3, 66, 0, 1));
-        out_stream.extend(gen_section_header_table(1, 3, 0, 66, 28, 1));
+        let mut offset = size::SECTION_HEADER_TABLE as u64;
+
+        // .text
+        out_stream.extend(gen_section_header_table(
+            11,
+            sh_type::PROGBITS,
+            sh_flags::A + sh_flags::X,
+            offset,
+            self.text.len() as u64,
+            1,
+        ));
+        offset += self.text.len() as u64;
+
+        // .data
+        out_stream.extend(gen_section_header_table(
+            17,
+            sh_type::PROGBITS,
+            sh_flags::W + sh_flags::A,
+            offset,
+            self.data.len() as u64,
+            1,
+        ));
+        offset += self.data.len() as u64;
+
+        // .bss
+        out_stream.extend(gen_section_header_table(
+            23,
+            sh_type::NOBITS,
+            sh_flags::W + sh_flags::A,
+            offset,
+            0,
+            1,
+        ));
+        offset += 0;
+
+        // .shstrtab
+        out_stream.extend(gen_section_header_table(
+            1,
+            sh_type::STARTAB,
+            0,
+            offset,
+            size::SHSTRTAB as u64,
+            1,
+        ));
+
+        self.elf_header = gen_elf_header(e_shoff as u64, 5, 4);
+
+        overwrite(0, &mut out_stream, &self.elf_header);
 
         out_stream
     }
