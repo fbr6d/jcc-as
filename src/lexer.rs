@@ -228,7 +228,7 @@ impl Lexer {
                                             self.advance(3);
                                             continue;
                                         } else {
-                                            error(line, col, "lexer: expect 'noprefix'");
+                                            error(line, col, "expected 'noprefix' after '.intel_syntax'");
                                         }
                                     } else {
                                         out.push(Token {
@@ -244,7 +244,7 @@ impl Lexer {
                                     error(
                                         line,
                                         col,
-                                        "lexer: directives: cannot find required space",
+                                        "expected whitespace after directive name",
                                     );
                                 }
                             } else {
@@ -282,7 +282,7 @@ impl Lexer {
                                         error(
                                             line,
                                             col,
-                                            "lexer: mnemonics: cannot find required space",
+                                            "expected whitespace after instruction mnemonic",
                                         );
                                     }
                                 }
@@ -317,7 +317,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident rep");
+                                error(line, col, "'rep' is only supported before 'movsb'");
                             }
                         } else if ident.eq("BYTE") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -331,7 +331,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident byte");
+                                error(line, col, "expected 'PTR' after 'BYTE'");
                             }
                         } else if ident.eq("WORD") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -345,7 +345,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident word");
+                                error(line, col, "expected 'PTR' after 'WORD'");
                             }
                         } else if ident.eq("DWORD") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -359,7 +359,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident dword");
+                                error(line, col, "expected 'PTR' after 'DWORD'");
                             }
                         } else if ident.eq("QWORD") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -373,7 +373,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident qword");
+                                error(line, col, "expected 'PTR' after 'QWORD'");
                             }
                         } else if ident.eq("XMMWORD") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -387,7 +387,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident xmmword");
+                                error(line, col, "expected 'PTR' after 'XMMWORD'");
                             }
                         } else if ident.eq("TBYTE") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("PTR")))
@@ -401,7 +401,7 @@ impl Lexer {
                                 self.advance(3);
                                 continue;
                             } else {
-                                error(line, col, "ident tbyte");
+                                error(line, col, "expected 'PTR' after 'TBYTE'");
                             }
                         } else if ident.eq("fs") {
                             if matches!(self.peek(2), Some(lex) if matches!(lex.rawkind, RawKind::Punct(punct) if punct == ':'))
@@ -425,7 +425,7 @@ impl Lexer {
                                 self.advance(2);
                                 continue;
                             } else {
-                                error(line, col, "ident fs");
+                                error(line, col, "expected ':' after 'fs'");
                             }
                         } else if ident.eq("OFFSET") {
                             if matches!(self.peek(2), Some(lex) if matches!(&lex.rawkind, RawKind::Ident(str) if str.eq("FLAT")))
@@ -451,7 +451,7 @@ impl Lexer {
                                 self.advance(5);
                                 continue;
                             } else {
-                                error(line, col, "ident offset");
+                                error(line, col, "expected 'FLAT:' after 'OFFSET'");
                             }
                         } else {
                             out.push(Token {
@@ -482,14 +482,14 @@ impl Lexer {
                                 .unwrap()
                                 .is_ascii_alphabetic())
                         {
-                            error(line, col, "parser: invalid label")
+                            error(line, col, "label name must start with a letter, '.', '_' or '$'")
                         }
                         for chr in trim.chars() {
                             if !(chr.is_ascii_alphabetic()
                                 || chr.is_ascii_digit()
                                 || matches!(chr, '.' | '_' | '$'))
                             {
-                                error(line, col, "parser: invalid label")
+                                error(line, col, "invalid character in label name")
                             }
                         }
 
@@ -583,16 +583,16 @@ impl Lexer {
                                 u32::from_str_radix(
                                     char.strip_prefix("\\x")
                                         .unwrap_or_else(|| {
-                                            error(line, col, "char");
+                                            error(line, col, "invalid hex escape in character constant");
                                         }),
                                     16,
                                 )
                                 .unwrap_or_else(|_| {
-                                    error(line, col, "char");
+                                    error(line, col, "invalid hex escape in character constant");
                                 }),
                             )
                             .unwrap_or_else(|| {
-                                error(line, col, "char");
+                                error(line, col, "character constant out of range");
                             });
                             out.push(Token {
                                 token_type: TokenType::Char(chr),
@@ -605,16 +605,16 @@ impl Lexer {
                                 u32::from_str_radix(
                                     char.strip_prefix("\\")
                                         .unwrap_or_else(|| {
-                                            error(line, col, "char empty escape");
+                                            error(line, col, "empty escape sequence in character constant");
                                         }),
                                     8,
                                 )
                                 .unwrap_or_else(|_| {
-                                    error(line, col, "char");
+                                    error(line, col, "invalid octal escape in character constant");
                                 }),
                             )
                             .unwrap_or_else(|| {
-                                error(line, col, "char");
+                                error(line, col, "character constant out of range");
                             });
                             out.push(Token {
                                 token_type: TokenType::Char(chr),
@@ -628,7 +628,7 @@ impl Lexer {
                             token_type: TokenType::Char(
                                 char.parse()
                                     .unwrap_or_else(|_| {
-                                        error(line, col, "char");
+                                        error(line, col, "invalid character constant");
                                     }),
                             ),
                             line,
@@ -769,7 +769,7 @@ impl Lexer {
                         ')' => TokenType::RightParent,
                         '[' => TokenType::LeftBracket,
                         ']' => TokenType::RightBracket,
-                        _ => error(line, col, "punct"),
+                        _ => error(line, col, "unexpected punctuation character"),
                     };
                     out.push(Token {
                         token_type: out_punct,

@@ -230,15 +230,15 @@ impl Parser {
                             self.advance(1);
                             break;
                         } else {
-                            error(line, col, "parser: pair error");
+                            error(line, col, "unmatched ')'");
                         }
                     } else {
-                        error(line, col, "parser: pair error");
+                        error(line, col, "unmatched ')'");
                     }
                 }
                 TokenType::Comma | TokenType::LE => break,
 
-                _ => error(token.line, token.col, "parser: handle expression error"),
+                _ => error(token.line, token.col, "unexpected token in expression"),
             }
         }
 
@@ -280,11 +280,11 @@ impl Parser {
                     && matches!(token.token_type, TokenType::RightParent)
                 {
                 } else {
-                    error(self.cur().line, self.cur().col, "'(' not closed")
+                    error(self.cur().line, self.cur().col, "missing ')'")
                 };
                 Box::new(Atom::Expression(expr))
             }
-            _ => error(token.line, token.col, "parser: error handle atom"),
+            _ => error(token.line, token.col, "expected number, symbol or '(' in expression"),
         }
     }
 
@@ -303,7 +303,7 @@ impl Parser {
                     self.advance(1);
                     unary.atom = self.handle_atom();
                     if matches!(*unary.atom, Atom::None) {
-                        error(line, col, "atom is empty");
+                        error(line, col, "missing value after '+'");
                     }
                 }
                 TokenType::Minus => {
@@ -311,13 +311,13 @@ impl Parser {
                     self.advance(1);
                     unary.atom = self.handle_atom();
                     if matches!(*unary.atom, Atom::None) {
-                        error(line, col, "atom is empty");
+                        error(line, col, "missing value after '-'");
                     }
                 }
                 _ => {
                     unary.atom = self.handle_atom();
                     if matches!(*unary.atom, Atom::None) {
-                        error(line, col, "atom is empty");
+                        error(line, col, "missing value in expression");
                     }
                 }
             }
@@ -370,10 +370,10 @@ impl Parser {
                             self.advance(1);
                             break;
                         } else {
-                            error(line, col, "parser: pair error");
+                            error(line, col, "unmatched ')'");
                         }
                     } else {
-                        error(line, col, "parser: pair error");
+                        error(line, col, "unmatched ')'");
                     }
                 }
 
@@ -494,11 +494,11 @@ impl Parser {
         if let Some(token) = self.peek(0)
             && !matches!(token.token_type, TokenType::LE | TokenType::Comma)
         {
-            error(line, col, "parser: bracket is line end")
+            error(line, col, "unexpected token in memory operand")
         }
 
         if !right_bracket {
-            error(line, col, "parser: expect right bracket")
+            error(line, col, "missing ']'")
         }
 
         BracketAddress {
@@ -537,13 +537,13 @@ impl Parser {
                             || reg.eq("r15"))
                             || !(int == 1 || int == 2 || int == 4 || int == 8)
                         {
-                            error(token.line, token.col, "parser: invaild register or scale");
+                            error(token.line, token.col, "invalid index register or scale factor (scale must be 1, 2, 4 or 8)");
                         }
                         let out = AddressTerm::Index(RegisterName::from(reg), int);
                         self.advance(3);
                         out
                     } else {
-                        error(token.line, token.col, "parser: handle address term error")
+                        error(token.line, token.col, "expected scale factor after '*'")
                     }
                 } else {
                     let out = AddressTerm::Base(RegisterName::from(reg));
@@ -591,12 +591,12 @@ impl Parser {
                         _ => RelocsuffixType::None,
                     }
                 } else {
-                    error(line, col, "parser: handle address term error")
+                    error(line, col, "unexpected end of input in memory operand")
                 };
                 AddressTerm::Displacement(unary, reloc_suffix_type)
             }
 
-            _ => error(token.line, token.col, "parser: invaild token"),
+            _ => error(token.line, token.col, "expected register or displacement in memory operand"),
         }
     }
 
@@ -631,7 +631,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::Word => {
@@ -643,7 +643,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::DWord => {
@@ -655,7 +655,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::QWord => {
@@ -667,7 +667,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::XmmWord => {
@@ -679,7 +679,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::TByte => {
@@ -691,7 +691,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
 
@@ -703,7 +703,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
 
@@ -722,7 +722,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
 
@@ -732,7 +732,7 @@ impl Parser {
                         && matches!(token.token_type, TokenType::LE | TokenType::Comma)
                     {
                     } else {
-                        error(line, col, "parser: handle memrory finished");
+                        error(line, col, "expected ',' or end of line after memory operand");
                     };
                 }
                 TokenType::LE => break,
@@ -741,7 +741,7 @@ impl Parser {
                 _ => error(
                     token.line,
                     token.col,
-                    "parser: handle memory: invailed token",
+                    "unexpected token in memory operand",
                 ),
             }
         }
@@ -799,7 +799,7 @@ impl Parser {
                     self.advance(1);
                     out.push(OperandType::Register(RegisterName::from(&register[..])));
                     if self.is_next_exist_and_no_comma() {
-                        error(line, col, "expect ','")
+                        error(line, col, "expected ',' between operands")
                     }
                 }
 
@@ -811,7 +811,7 @@ impl Parser {
                         address_expr: self.handle_address_expr(),
                     }));
                     if self.is_next_exist_and_no_comma() {
-                        error(line, col, "expect ','")
+                        error(line, col, "expected ',' between operands")
                     }
                 }
                 TokenType::Plus
@@ -841,7 +841,7 @@ impl Parser {
                                 let memory = self.handle_memory();
                                 match &memory.adress_type {
                                     MemoryAddrType::None => {
-                                        error(line, col, "parser: unknown memory address type")
+                                        error(line, col, "expected memory address")
                                     }
                                     MemoryAddrType::BracketAddress(br) => {
                                         if br.address_sum.address_term == AddressTerm::None
@@ -850,23 +850,23 @@ impl Parser {
                                                 .term_vec
                                                 .is_empty()
                                         {
-                                            error(line, col, "parser: bracket address is empty")
+                                            error(line, col, "empty memory operand '[]'")
                                         }
                                         for (_, term) in &br.address_sum.term_vec {
                                             if *term == AddressTerm::None {
-                                                error(line, col, "parser: address term is empty")
+                                                error(line, col, "missing term after '+' or '-' in memory operand")
                                             }
                                         }
                                     }
                                     MemoryAddrType::Displacement(dis) => {
                                         if *dis.unary.atom == Atom::None {
-                                            error(line, col, "parser: atom is empty")
+                                            error(line, col, "missing displacement in memory operand")
                                         }
                                     }
                                 }
                                 out.push(OperandType::Memory(memory));
                                 if self.is_next_exist_and_no_comma() {
-                                    error(line, col, "expect ','")
+                                    error(line, col, "expected ',' between operands")
                                 }
                                 continue 'out;
                             }
@@ -880,7 +880,7 @@ impl Parser {
                         address_expr: self.handle_address_expr(),
                     }));
                     if self.is_next_exist_and_no_comma() {
-                        error(line, col, "expect ','")
+                        error(line, col, "expected ',' between operands")
                     }
                 }
 
@@ -896,7 +896,7 @@ impl Parser {
                     let memory = self.handle_memory();
                     match &memory.adress_type {
                         MemoryAddrType::None => {
-                            error(line, col, "parser: unknown memory address type")
+                            error(line, col, "expected memory address")
                         }
                         MemoryAddrType::BracketAddress(br) => {
                             if br.address_sum.address_term == AddressTerm::None
@@ -905,23 +905,23 @@ impl Parser {
                                     .term_vec
                                     .is_empty()
                             {
-                                error(line, col, "parser: bracket address is empty")
+                                error(line, col, "empty memory operand '[]'")
                             }
                             for (_, term) in &br.address_sum.term_vec {
                                 if *term == AddressTerm::None {
-                                    error(line, col, "parser: address term is empty")
+                                    error(line, col, "missing term after '+' or '-' in memory operand")
                                 }
                             }
                         }
                         MemoryAddrType::Displacement(dis) => {
                             if *dis.unary.atom == Atom::None {
-                                error(line, col, "parser: atom is empty")
+                                error(line, col, "missing displacement in memory operand")
                             }
                         }
                     }
                     out.push(OperandType::Memory(memory));
                     if self.is_next_exist_and_no_comma() {
-                        error(line, col, "expect ','")
+                        error(line, col, "expected ',' between operands")
                     }
                 }
 
@@ -954,7 +954,7 @@ impl Parser {
                         )
                     {
                         println!("{:?}", token);
-                        error(token.line, token.col, "parser: expect operand")
+                        error(token.line, token.col, "expected operand before ','")
                     }
                     if let Some(token) = self.peek(1)
                         && !matches!(
@@ -979,7 +979,7 @@ impl Parser {
                         )
                     {
                         println!("{:?}", token);
-                        error(token.line, token.col, "parser: expect operand")
+                        error(token.line, token.col, "expected operand after ','")
                     }
                     self.advance(1);
                 }
@@ -1005,7 +1005,7 @@ impl Parser {
         }
 
         let TokenType::Mnemonic(mne) = &token.token_type else {
-            error(token.line, token.col, "parser: expect mnemonic")
+            error(token.line, token.col, "expected instruction mnemonic")
         };
         let mnemonic = MnemonicName::from(mne);
 
@@ -1064,10 +1064,10 @@ impl Parser {
                 if self.is_symbol(string) {
                     string
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected symbol name")
                 }
             }
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected symbol name"),
         };
 
         out.push(symbol.clone());
@@ -1085,7 +1085,7 @@ impl Parser {
 
         let string = match &self.cur().token_type {
             TokenType::String(string) => string,
-            _ => error(self.cur().line, self.cur().col, "parser: expect string"),
+            _ => error(self.cur().line, self.cur().col, "expected string constant"),
         };
 
         out.push(string.clone());
@@ -1118,7 +1118,7 @@ impl Parser {
         let number = match &self.cur().token_type {
             TokenType::Int(int) => Number::Int(*int),
             TokenType::Float(float) => Number::Float(float.clone()),
-            _ => error(self.cur().line, self.cur().col, "parser: expect number"),
+            _ => error(self.cur().line, self.cur().col, "expected number"),
         };
 
         out.push((sign, number));
@@ -1141,7 +1141,7 @@ impl Parser {
                     out.push(name.clone());
                     self.advance(1);
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect name");
+                    error(self.cur().line, self.cur().col, "expected name after '-'");
                 }
             } else {
                 break;
@@ -1157,11 +1157,11 @@ impl Parser {
                 if self.is_symbol(str) {
                     str.clone()
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected section name")
                 }
             }
             TokenType::Directive(string) => string.clone(),
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected section name"),
         };
         self.advance(1);
 
@@ -1180,7 +1180,7 @@ impl Parser {
                 self.advance(1);
                 Some(string)
             } else {
-                error(self.cur().line, self.cur().col, "parser: expect name")
+                error(self.cur().line, self.cur().col, "expected section flags string after ','")
             }
         } else {
             None
@@ -1198,7 +1198,7 @@ impl Parser {
                     self.advance(1);
                     out
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect name")
+                    error(self.cur().line, self.cur().col, "expected section type after '@'")
                 }
             } else if matches!(self.cur().token_type, TokenType::Percent) {
                 self.advance(1);
@@ -1210,10 +1210,10 @@ impl Parser {
                     self.advance(1);
                     out
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect name")
+                    error(self.cur().line, self.cur().col, "expected section type after '%'")
                 }
             } else {
-                error(self.cur().line, self.cur().col, "parser: expect name")
+                error(self.cur().line, self.cur().col, "expected '@' or '%' before section type")
             };
         }
 
@@ -1252,11 +1252,11 @@ impl Parser {
                 if self.is_symbol(str) {
                     str.clone()
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected symbol name")
                 }
             }
             TokenType::Directive(string) => string.clone(),
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected symbol name"),
         };
         self.advance(1);
 
@@ -1274,7 +1274,7 @@ impl Parser {
                     self.advance(1);
                     out
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect name")
+                    error(self.cur().line, self.cur().col, "expected symbol type after '@'")
                 }
             } else if matches!(self.cur().token_type, TokenType::Percent) {
                 self.advance(1);
@@ -1286,17 +1286,17 @@ impl Parser {
                     self.advance(1);
                     out
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect name")
+                    error(self.cur().line, self.cur().col, "expected symbol type after '%'")
                 }
             } else {
                 None
             };
         } else {
-            error(self.cur().line, self.cur().col, "parser: expect comma")
+            error(self.cur().line, self.cur().col, "expected ',' after symbol name")
         }
 
         if type_.is_none() {
-            error(self.cur().line, self.cur().col, "parser: expect type");
+            error(self.cur().line, self.cur().col, "expected symbol type such as '@function' or '@object'");
         }
 
         DirectiveType::Type(symbol, type_.unwrap())
@@ -1309,11 +1309,11 @@ impl Parser {
                 if self.is_symbol(str) {
                     str.clone()
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected symbol name")
                 }
             }
             TokenType::Directive(string) => string.clone(),
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected symbol name"),
         };
         self.advance(1);
 
@@ -1339,7 +1339,7 @@ impl Parser {
         }
 
         if expression.is_none() {
-            error(self.cur().line, self.cur().col, "parser: expect expression")
+            error(self.cur().line, self.cur().col, "missing size expression")
         }
 
         DirectiveType::Size(symbol, expression.unwrap())
@@ -1352,11 +1352,11 @@ impl Parser {
                 if self.is_symbol(str) {
                     str.clone()
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected symbol name")
                 }
             }
             TokenType::Directive(string) => string.clone(),
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected symbol name"),
         };
         self.advance(1);
 
@@ -1382,7 +1382,7 @@ impl Parser {
         }
 
         if expression.is_none() {
-            error(self.cur().line, self.cur().col, "parser: expect expression")
+            error(self.cur().line, self.cur().col, "missing value expression")
         }
 
         DirectiveType::Set(symbol, expression.unwrap())
@@ -1395,11 +1395,11 @@ impl Parser {
                 if self.is_symbol(str) {
                     str.clone()
                 } else {
-                    error(self.cur().line, self.cur().col, "parser: expect symbol")
+                    error(self.cur().line, self.cur().col, "expected symbol name")
                 }
             }
             TokenType::Directive(string) => string.clone(),
-            _ => error(self.cur().line, self.cur().col, "parser: expect symbol"),
+            _ => error(self.cur().line, self.cur().col, "expected symbol name"),
         };
         self.advance(1);
 
@@ -1425,7 +1425,7 @@ impl Parser {
         }
 
         if expression.is_none() {
-            error(self.cur().line, self.cur().col, "parser: expect expression")
+            error(self.cur().line, self.cur().col, "missing size expression")
         }
 
         let mut expression2 = None;
@@ -1445,7 +1445,7 @@ impl Parser {
                     .expr_vec
                     .is_empty()
             {
-                error(self.cur().line, self.cur().col, "parser: expect expression")
+                error(self.cur().line, self.cur().col, "missing alignment expression after ','")
             }
         }
 
@@ -1472,7 +1472,7 @@ impl Parser {
         }
 
         if expression.is_none() {
-            error(self.cur().line, self.cur().col, "parser: expect expression")
+            error(self.cur().line, self.cur().col, "missing alignment expression")
         }
 
         let mut expression2 = None;
@@ -1674,7 +1674,7 @@ impl Parser {
 
                 _ => {
                     println!("Token: {:?}", token);
-                    error(token.line, token.col, "parser: invalid token");
+                    error(token.line, token.col, "unexpected token; expected an instruction, directive or label");
                 }
             }
         }

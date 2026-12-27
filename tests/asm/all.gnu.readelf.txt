@@ -10,45 +10,44 @@ ELF Header:
   Version:                           0x1
   Entry point address:               0x0
   Start of program headers:          0 (bytes into file)
-  Start of section headers:          9776 (bytes into file)
+  Start of section headers:          9704 (bytes into file)
   Flags:                             0x0
   Size of this header:               64 (bytes)
   Size of program headers:           0 (bytes)
   Number of program headers:         0
   Size of section headers:           64 (bytes)
-  Number of section headers:         21
-  Section header string table index: 20
+  Number of section headers:         20
+  Section header string table index: 19
 
 Section Headers:
   [Nr] Name              Type            Address          Off    Size   ES Flg Lk Inf Al
   [ 0]                   NULL            0000000000000000 000000 000000 00      0   0  0
   [ 1] .text             PROGBITS        0000000000000000 000040 000e82 00  AX  0   0  8
-  [ 2] .rela.text        RELA            0000000000000000 0019b8 000930 18   I 18   1  8
+  [ 2] .rela.text        RELA            0000000000000000 001988 000930 18   I 17   1  8
   [ 3] .data             PROGBITS        0000000000000000 000ec8 00019f 00  WA  0   0 16
-  [ 4] .rela.data        RELA            0000000000000000 0022e8 000240 18   I 18   3  8
+  [ 4] .rela.data        RELA            0000000000000000 0022b8 000240 18   I 17   3  8
   [ 5] .bss              NOBITS          0000000000000000 001068 000030 00  WA  0   0 16
   [ 6] .tdata            PROGBITS        0000000000000000 001068 000000 00 WAT  0   0  4
   [ 7] .preinit_array    PREINIT_ARRAY   0000000000000000 001068 000010 08  WA  0   0  1
-  [ 8] .rela.preinit_array RELA            0000000000000000 002528 000030 18   I 18   7  8
+  [ 8] .rela.preinit_array RELA            0000000000000000 0024f8 000030 18   I 17   7  8
   [ 9] .rodata.str1.1    PROGBITS        0000000000000000 001078 000004 00   A  0   0  1
   [10] .custom           PROGBITS        0000000000000000 00107c 000003 00      0   0  1
   [11] .rodata           PROGBITS        0000000000000000 00107f 00000f 00   A  0   0  1
   [12] .rodata.cst8      PROGBITS        0000000000000000 00108e 000008 00   A  0   0  1
   [13] .fini_array       FINI_ARRAY      0000000000000000 001096 000008 08  WA  0   0  1
-  [14] .rela.fini_array  RELA            0000000000000000 002558 000018 18   I 18  13  8
+  [14] .rela.fini_array  RELA            0000000000000000 002528 000018 18   I 17  13  8
   [15] .comment          PROGBITS        0000000000000000 00109e 00000e 01  MS  0   0  1
   [16] .note.GNU-stack   PROGBITS        0000000000000000 0010ac 000000 00      0   0  1
-  [17] .note.gnu.property NOTE            0000000000000000 0010b0 000030 00   A  0   0  8
-  [18] .symtab           SYMTAB          0000000000000000 0010e0 0006c0 18     19   6  8
-  [19] .strtab           STRTAB          0000000000000000 0017a0 000218 00      0   0  1
-  [20] .shstrtab         STRTAB          0000000000000000 002570 0000ba 00      0   0  1
+  [17] .symtab           SYMTAB          0000000000000000 0010b0 0006c0 18     18   6  8
+  [18] .strtab           STRTAB          0000000000000000 001770 000218 00      0   0  1
+  [19] .shstrtab         STRTAB          0000000000000000 002540 0000a7 00      0   0  1
 Key to Flags:
   W (write), A (alloc), X (execute), M (merge), S (strings), I (info),
   L (link order), O (extra OS processing required), G (group), T (TLS),
   C (compressed), x (unknown), o (OS specific), E (exclude),
   D (mbind), l (large), p (processor specific)
 
-Relocation section '.rela.text' at offset 0x19b8 contains 98 entries:
+Relocation section '.rela.text' at offset 0x1988 contains 98 entries:
     Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
 000000000000000b  0000000d00000002 R_X86_64_PC32          0000000000000000 .Ltarget - 4
 000000000000000f  0000002400000002 R_X86_64_PC32          0000000000000000 .Lx + 0
@@ -149,7 +148,7 @@ Relocation section '.rela.text' at offset 0x19b8 contains 98 entries:
 00000000000007a8  0000002d00000004 R_X86_64_PLT32         0000000000000000 .L2 - 4
 00000000000007ae  0000004700000004 R_X86_64_PLT32         0000000000000000 .Lyes_jz - 4
 
-Relocation section '.rela.data' at offset 0x22e8 contains 24 entries:
+Relocation section '.rela.data' at offset 0x22b8 contains 24 entries:
     Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
 0000000000000026  0000000800000001 R_X86_64_64            0000000000000000 ext + 4
 0000000000000046  0000001400000001 R_X86_64_64            0000000000000000 name + 0
@@ -176,12 +175,12 @@ Relocation section '.rela.data' at offset 0x22e8 contains 24 entries:
 0000000000000193  000000210000000a R_X86_64_32            0000000000000000 ext32 + 4
 0000000000000197  0000002200000001 R_X86_64_64            0000000000000000 ext64 + 0
 
-Relocation section '.rela.preinit_array' at offset 0x2528 contains 2 entries:
+Relocation section '.rela.preinit_array' at offset 0x24f8 contains 2 entries:
     Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
 0000000000000000  0000001800000001 R_X86_64_64            0000000000000000 f + 0
 0000000000000008  0000001900000001 R_X86_64_64            0000000000000000 init + 0
 
-Relocation section '.rela.fini_array' at offset 0x2558 contains 1 entry:
+Relocation section '.rela.fini_array' at offset 0x2528 contains 1 entry:
     Offset             Info             Type               Symbol's Value  Symbol's Name + Addend
 0000000000000000  0000001a00000001 R_X86_64_64            0000000000000000 fini + 0
 

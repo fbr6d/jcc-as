@@ -218,7 +218,7 @@ impl Tokenizer {
                         Ok(int) => out.push((start, RawKind::Int(int))),
                         Err(e) => match e.kind() {
                             IntErrorKind::PosOverflow | IntErrorKind::NegOverflow => {
-                                error(self.line, self.col, "tokeinzer: parse int error")
+                                error(self.line, self.col, "integer constant is too large")
                             }
                             _ => {
                                 if slice.starts_with(['_', '.', '$'])
@@ -230,7 +230,7 @@ impl Tokenizer {
                                 {
                                     out.push((start, RawKind::Ident(slice.to_string())));
                                 } else {
-                                    error(self.line, self.col, "tokenizer: invaild name string")
+                                    error(self.line, self.col, "invalid number")
                                 }
                             }
                         },
@@ -298,7 +298,7 @@ impl Tokenizer {
                                                 self.advance(4);
                                             }
                                             (Some('0'..='7'), Some('0'..='7')) => {
-                                                error(self.line, col, "tokenizer: escape error");
+                                                error(self.line, col, "octal escape sequence out of range");
                                             }
                                             (Some('0'..='7'), _) => {
                                                 string.push(first);
@@ -328,16 +328,16 @@ impl Tokenizer {
                                                 string.push(*first.unwrap());
                                                 self.advance(3);
                                             }
-                                            _ => error(self.line, col, "tokenizer: escape error"),
+                                            _ => error(self.line, col, "\\x used with no following hex digits"),
                                         }
                                     }
-                                    _ => error(self.line, col, "tokenizer: escape error"),
+                                    _ => error(self.line, col, "unknown escape sequence in string"),
                                 }
                             }
                         } else if *chr_quote == '\"' {
                             break;
                         } else if *chr_quote == '\n' || *chr_quote == '\r' {
-                            error(self.line, col, "tokenizer: quote error");
+                            error(self.line, col, "missing terminating '\"' character");
                         } else {
                             string.push(*chr_quote);
                             self.advance(1);
@@ -357,7 +357,7 @@ impl Tokenizer {
                     if let Some(chr_char) = self.peek(1)
                         && *chr_char == '\n'
                     {
-                        error(self.line, col, "tokenizer: line end")
+                        error(self.line, col, "missing character after '\''")
                     }
                     if let Some(chr_char) = self.peek(1)
                         && *chr_char == '\\'
@@ -383,7 +383,7 @@ impl Tokenizer {
                                             self.advance(5);
                                         }
                                         (Some('0'..='7'), Some('0'..='7')) => {
-                                            error(self.line, col, "tokenizer: quote error")
+                                            error(self.line, col, "octal escape sequence out of range")
                                         }
                                         (Some('0'..='7'), _) => {
                                             string.push(first);
@@ -413,10 +413,10 @@ impl Tokenizer {
                                             string.push(*first.unwrap());
                                             self.advance(4);
                                         }
-                                        _ => error(self.line, col, "tokenizer: escape error"),
+                                        _ => error(self.line, col, "\\x used with no following hex digits"),
                                     }
                                 }
-                                _ => error(self.line, col, "tokenizer: escape error"),
+                                _ => error(self.line, col, "unknown escape sequence in character constant"),
                             }
 
                             lexeme_out.push(Lexeme {
@@ -425,7 +425,7 @@ impl Tokenizer {
                                 col,
                             });
                         } else {
-                            error(self.line, col, "tokenizer: escape error");
+                            error(self.line, col, "incomplete escape sequence at end of file");
                         }
                     } else if let Some(chr_char) = self.peek(1) {
                         lexeme_out.push(Lexeme {
@@ -435,7 +435,7 @@ impl Tokenizer {
                         });
                         self.advance(2);
                     } else {
-                        error(self.line, col, "tokenizer: char error");
+                        error(self.line, col, "missing character after '\'' at end of file");
                     }
                 }
 
@@ -484,13 +484,13 @@ impl Tokenizer {
                                 string.push(*num);
                                 self.advance(1);
                             } else {
-                                error(self.line, col, "tokenizer: expect correct number")
+                                error(self.line, col, "expected x87 register number 0-7 after 'st('")
                             }
                             while let Some(rightparent) = self.peek(0)
                                 && *rightparent != ')'
                             {
                                 if !(*rightparent == ' ' || *rightparent == '\t') {
-                                    error(self.line, col, "tokenizer: expect ')'");
+                                    error(self.line, col, "missing ')' after x87 register number");
                                 }
                                 self.advance(1);
                             }
@@ -535,7 +535,7 @@ impl Tokenizer {
                             });
                         }
                     } else {
-                        error(self.line, col, "tokenizer: invalid literal");
+                        error(self.line, col, "invalid numeric constant");
                     }
                 }
 
@@ -570,7 +570,7 @@ impl Tokenizer {
                         self.advance(2);
                         self.col = 1;
                     } else {
-                        error(self.line, col, "tokenizer: line end error");
+                        error(self.line, col, "stray '\\r' without '\\n'");
                     }
                 }
 
@@ -587,7 +587,7 @@ impl Tokenizer {
                     });
                 }
 
-                _ => error(self.line, col, "tokenizer: unknown stream"),
+                _ => error(self.line, col, "invalid character"),
             }
         }
         lexeme_out

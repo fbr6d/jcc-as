@@ -9,7 +9,7 @@
   - 재배치 9종이 나와요: R_X86_64_64·32·32S·PC32·PLT32·PC64·GOTPCREL·TPOFF32·GOTTPOFF
   - 라벨 정의는 섹션 앞과 맨 끝 "손으로 쓴 부분"에만 있어요. 나머지 이름 참조는 정의 없는 바깥 이름이라 재배치로 남아요.
 - `all.lst` — 줄마다 GNU as가 만든 바이트(`as -aln` 목록). 한 줄씩 대조할 때 써요.
-- `all.gnu.o` · `all.gnu.objdump.txt` · `all.gnu.readelf.txt` — GNU as 2.47(`--64 -mrelax-relocations=no`) 기대 결과
+- `all.gnu.o` · `all.gnu.objdump.txt` · `all.gnu.readelf.txt` — GNU as 2.47(`--64 -mx86-used-note=no -mrelax-relocations=no`) 기대 결과
 - `errors/` — 거부해야 하는 입력 161개(책의 ❌ 예, 중복 제거). 옆의 `.gnu.stderr`는 GNU as 오류 원문이에요.
   - `gnu-accepts.txt`의 10개는 GNU as는 받지만 jcc-as는 거부해야 하는 것들이에요(책 "GNU as와 다른 점").
 - `check.sh` — 비교 스크립트

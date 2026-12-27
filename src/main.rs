@@ -6,8 +6,8 @@ mod names;
 mod parser;
 mod tokenizer;
 
-use std::fs;
 use std::sync::OnceLock;
+use std::{fs, io};
 
 static SOURCE_TEXT: OnceLock<String> = OnceLock::new();
 
@@ -41,7 +41,7 @@ fn error(line: usize, col: usize, str: &str) -> ! {
     std::process::exit(1);
 }
 
-fn main() {
+fn main() -> io::Result<()> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/asm");
     let path = std::env::args()
         .nth(1)
@@ -58,29 +58,33 @@ fn main() {
 
     let lexemes = tokenizer.tokenize();
 
-    for lexeme in &lexemes {
-        println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
-    }
-
-    println!();
+    // for lexeme in &lexemes {
+    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
+    // }
+    //
+    // println!();
 
     let mut lexer = lexer::Lexer::from(lexemes);
     let tokens = lexer.lex();
 
-    for token in &tokens {
-        println!(
-            "{:04}:{:03}    {:?}",
-            token.line, token.col, token.token_type
-        );
-    }
-    println!();
-
+    // for token in &tokens {
+    //     println!(
+    //         "{:04}:{:03}    {:?}",
+    //         token.line, token.col, token.token_type
+    //     );
+    // }
+    // println!();
+    //
     let mut parser = parser::Parser::from(tokens);
     let lines = parser.parse();
 
-    println!("{:#?}", lines);
+    // println!("{:#?}", lines);
+    //
+    // println!();
 
-    println!();
+    // parser::Parser::render(lines);
 
-    parser::Parser::render(lines);
+    let mut assembler = assembler::Assembler::from(lines);
+    let stream = assembler.assemble();
+    fs::write("test.o", stream)
 }
