@@ -2,6 +2,7 @@
 .text
 nop
 nop
-ret
 nop
-ret
+nop
+nop
+nop

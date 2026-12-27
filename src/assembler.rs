@@ -114,9 +114,13 @@ impl Assembler {
             MnemonicName::Nop => {
                 self.text.extend([0x90u8]);
             }
+
             MnemonicName::Ret => {
                 self.text.extend([0xC3u8]);
             }
+
+            MnemonicName::Mov => {}
+
             _ => (),
         }
     }
