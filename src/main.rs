@@ -1,12 +1,5 @@
-mod assembler;
-mod consts;
-mod expression;
-mod lexer;
-mod names;
-mod parser;
 mod tokenizer;
 
-use std::process::exit;
 use std::sync::OnceLock;
 use std::{fs, io};
 
@@ -61,37 +54,5 @@ fn main() -> io::Result<()> {
 
     let original = get_source().to_string();
 
-    let mut tokenizer = tokenizer::Tokenizer::new(original);
-
-    let lexemes = tokenizer.tokenize();
-
-    // for lexeme in &lexemes {
-    //     println!("{:04}:{:03}    {}", lexeme.line, lexeme.col, lexeme.rawkind);
-    // }
-    //
-    // println!();
-
-    let mut lexer = lexer::Lexer::from(lexemes);
-    let tokens = lexer.lex();
-
-    // for token in &tokens {
-    //     println!(
-    //         "{:04}:{:03}    {:?}",
-    //         token.line, token.col, token.token_type
-    //     );
-    // }
-    // println!();
-    //
-    let mut parser = parser::Parser::from(tokens);
-    let lines = parser.parse();
-
-    // println!("{:#?}", lines);
-    //
-    // println!();
-
-    // parser::Parser::render(lines);
-
-    let mut assembler = assembler::Assembler::from(lines);
-    let stream = assembler.handle_line();
-    fs::write("out.o", stream)
+    Ok(())
 }
