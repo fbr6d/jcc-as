@@ -74,7 +74,7 @@ impl Scrub {
             || self.peek(displacement) == '\r'
     }
 
-    fn remove_whitespace(&self) -> &[char] {
+    fn peek_remove_whitespace(&self) -> &[char] {
         let mut displacement = 0;
         while self.is_whitespace(displacement) {
             displacement += 1;
@@ -102,9 +102,6 @@ impl Scrub {
 
 #[cfg(test)]
 mod tests {
-
-    use crate::tokenizer::scrub;
-
     use super::*;
 
     #[test]
@@ -127,7 +124,7 @@ mod tests {
     #[test]
     fn remove_whitespace_test() {
         let scrub = Scrub::from("         \t\t  \r\t  hello".to_string());
-        assert_eq!(scrub.remove_whitespace(), &['h', 'e', 'l', 'l', 'o']);
+        assert_eq!(scrub.peek_remove_whitespace(), &['h', 'e', 'l', 'l', 'o']);
     }
 
     #[test]
