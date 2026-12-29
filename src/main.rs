@@ -54,7 +54,7 @@ fn main() -> io::Result<()> {
 
     let original = get_source().to_string();
 
-    let tokenizer = tokenizer::Tokenizer::from(original);
+    let _tokenizer = tokenizer::Tokenizer::from(original);
 
     Ok(())
 }

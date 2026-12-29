@@ -18,6 +18,7 @@ pub enum ChunkType {
     String(String),
     LE,
     WS,
+    SS,
 }
 
 #[derive(Debug, PartialEq)]
@@ -51,6 +52,14 @@ impl Scrub {
                     .saturating_add_signed(displacement),
             )
             .unwrap_or(&'\0')
+    }
+
+    fn peek_trimmed(&self) -> &[char] {
+        let mut displacement = 0;
+        while matches!(self.peek(displacement), ' ' | '\t' | '\r') {
+            displacement += 1;
+        }
+        &self.original[self.index + displacement as usize..]
     }
 
     fn advance(&mut self, displacement: isize) {
@@ -171,7 +180,7 @@ impl Scrub {
                     self.advance(2);
                 }
                 '"' => {
-                    out.push('#');
+                    out.push('"');
                     self.advance(1);
                     break;
                 }
@@ -254,6 +263,8 @@ impl Scrub {
         let mut out = Vec::new();
         let mut str = String::new();
         let mut first_word = true;
+        let mut first_statement = true;
+        let mut first_quote = false;
 
         while self.peek(0) != '\0' {
             if self.starts_with(&['/', '*']) {
@@ -265,7 +276,8 @@ impl Scrub {
                     col,
                 });
                 first_word = false;
-            } else if self.starts_with(&['#']) && self.col == 1 {
+                first_statement = false;
+            } else if self.starts_with(&['#']) && first_statement {
                 let line_copy = self.copy_line();
                 if self.is_valid_cpp_line_marker(&line_copy) && self.line != 1 {
                     let col = self.col;
@@ -280,8 +292,136 @@ impl Scrub {
                     }
                 }
                 first_word = false;
-            } else if  {
-                
+                first_statement = false;
+            } else if first_word
+                && (self
+                    .peek_trimmed()
+                    .starts_with(&['#'])
+                    || self
+                        .peek_trimmed()
+                        .starts_with(&['/']))
+            {
+                while matches!(self.peek(0), '\n') {
+                    if self.starts_with(&['\\', '#']) {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("#".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                        self.advance(2);
+                    } else {
+                        self.advance(1);
+                    }
+                }
+            } else if self.starts_with(&['\'']) {
+                self.advance(1);
+                if self.starts_with(&['\\']) {
+                    if self.peek(1) == 'b' {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("8".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    } else if self.peek(1) == 'f' {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("12".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    } else if self.peek(1) == 'n' {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("10".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    } else if self.peek(1) == 'r' {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("13".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    } else if self.peek(1) == 't' {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk("9".to_string()),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    } else {
+                        out.push(Chunk {
+                            chunk_type: ChunkType::Chunk(format!("{}", self.peek(1) as u8)),
+                            line: self.line,
+                            col: self.col,
+                        });
+                    }
+                    self.advance(2);
+                } else {
+                    out.push(Chunk {
+                        chunk_type: ChunkType::Chunk(format!("{}", self.peek(0) as u8)),
+                        line: self.line,
+                        col: self.col,
+                    });
+                    self.advance(1);
+                }
+                first_word = false;
+                first_statement = false;
+            } else if self.starts_with(&['"']) {
+                first_quote = self.col == 1;
+
+                let col = self.col;
+                out.push(Chunk {
+                    chunk_type: ChunkType::String(self.consume_string()),
+                    line: self.line,
+                    col,
+                });
+                first_word = false;
+                first_statement = false;
+            } else if self.starts_with(&['\n']) {
+                out.push(Chunk {
+                    chunk_type: ChunkType::LE,
+                    line: self.line,
+                    col: self.col,
+                });
+                if self.line_acc > 0 {
+                    self.line += 1 + self.line_acc;
+                } else {
+                    self.line += 1;
+                }
+                self.col = 1;
+                first_word = true;
+                first_statement = true;
+                str = String::new();
+                self.advance(1);
+            } else if self.starts_with(&[';']) {
+                out.push(Chunk {
+                    chunk_type: ChunkType::SS,
+                    line: self.line,
+                    col: self.col,
+                });
+                first_statement = true;
+                self.advance(1);
+            } else if self.starts_with(&[' ', '\t', '\r'])
+                && !(self.peek(-1) == '"' && !first_quote)
+            {
+                out.push(Chunk {
+                    chunk_type: ChunkType::WS,
+                    line: self.line,
+                    col: self.col,
+                });
+                first_statement = false;
+                self.consume_white_space();
+            } else if self.starts_with(&[0x0C as char]) {
+                if first_statement {
+                    self.advance(1);
+                    first_statement = false;
+                } else {
+                    error(self.line, self.col, "form feed error");
+                }
+            } else {
+                out.push(Chunk {
+                    chunk_type: ChunkType::Chunk(self.peek(0).to_string()),
+                    line: self.line,
+                    col: self.col,
+                });
             }
         }
 
