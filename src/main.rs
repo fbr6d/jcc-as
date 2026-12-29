@@ -46,13 +46,15 @@ fn main() -> io::Result<()> {
     let path = std::env::args()
         .nth(1)
         .unwrap_or_else(|| {
-            dir.join("in.s")
+            dir.join("in.text")
                 .to_string_lossy()
                 .into_owned()
         });
     init_source(&path);
 
     let original = get_source().to_string();
+
+    let tokenizer = tokenizer::Tokenizer::from(original);
 
     Ok(())
 }

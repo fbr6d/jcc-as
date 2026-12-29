@@ -1,0 +1,14 @@
+#comment
+  #comment with whitespace
+/comment
+  /comment with whitespace
+# 7 "a.S"
+# 0 "" 2
+# 7 "a.S" 3 4
+  # 7 "a.S"
+# 7 "a.S" 1 2
+# 7 "a.S" 5
+# 7 "a.S" junk
+#7"a.S"3
+a /* 덩어리 주석 */ #주석
+a "문자열"; #주석

@@ -3,7 +3,7 @@ mod scrub;
 use scrub::*;
 
 pub struct Tokenizer {
-    pub source_file: Vec<SourceLine>,
+    pub source_file: Vec<Statement>,
 }
 
 impl Tokenizer {
